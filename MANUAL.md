@@ -91,7 +91,7 @@ Rolls go through the character's own duality roll, so the system's roll dialog, 
 * **Party:** the scope *Party* takes the characters of the active party of the world.
 * **Adversaries and other actors without traits** roll a plain d20 against the difficulty.
 * Trait names follow the language of the Daggerheart system. Daggerheart itself needs Foundry 14.364 or newer.
-* The self test checks `rollTrait` on a character. Verified with Daggerheart 2.12.9 on Foundry 14.370.
+* The self test checks `rollTrait` on a character. Verified with Daggerheart 2.13.4 on Foundry 14.371.
 
 ## Tormenta20
 
