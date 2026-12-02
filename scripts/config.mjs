@@ -7,7 +7,7 @@
 export const MODULE_ID = "sephrals-roll-requests";
 
 /** The Foundry and system versions the module was verified against (see the self-test). */
-export const TESTED_VERSIONS = {core: "14.371", dnd5e: "6.1.2", pf2e: "8.7.2", swade: "6.0.4", crucible: "0.11.3", daggerheart: "2.13.4", tormenta20: "1.6.7"};
+export const TESTED_VERSIONS = {core: "14.371", dnd5e: "6.1.2", pf2e: "8.7.2", swade: "6.0.4", crucible: "0.12.0", daggerheart: "2.13.4", tormenta20: "1.6.7"};
 
 /** The hooks other modules can listen to. */
 export const HOOKS = {
