@@ -8,7 +8,7 @@
 import {getAdapter} from "./adapters/index.mjs";
 import {MODULE_ID, gmIds, setting, t} from "./config.mjs";
 import {debugTrace} from "./debug.mjs";
-import {pickChoice, pickMarker, rollId, rollVisibility, takeReplaced} from "./request-model.mjs";
+import {pickMarker, rollId, rollOf, rollVisibility, takeReplaced} from "./request-model.mjs";
 import {canRoll, entryActor, entryToken, recordSilent, requestOf} from "./requests.mjs";
 import {countFeature} from "./usage.mjs";
 
@@ -46,7 +46,7 @@ export async function rollEntry(card, entry, {event=null, fastForward=false, cho
     return false;
   }
   if ( !canRoll(entry) || ((request.mode === "silent") && !game.user.isGM) ) return false;
-  const roll = pickChoice(request, choice);
+  const roll = rollOf(request, entry, choice);
   const marker = {cardId: card.id, requestId: request.id, entryId: entry.id, actorUuid: actor.uuid, mode: request.mode,
     system: request.system, type: roll.type, key: roll.key, until: Date.now() + WAIT_MS,
     choice: request.choices?.length ? rollId(roll.type, roll.key) : null};
@@ -67,6 +67,32 @@ export async function rollEntry(card, entry, {event=null, fastForward=false, cho
     return false;
   } finally {
     // The message is created inside the roll; a short grace keeps a late one from going unmarked
+    setTimeout(() => removeMarker(marker), 1500);
+  }
+}
+
+/**
+ * Roll a check for an own character without a card (a click on a journal link): the roll runs through the system and
+ * only takes the visibility the link asks for.
+ * @param {Actor} actor
+ * @param {object} request   {type, key, formula, label, dc, showDc, advantage, mode}
+ * @param {object} [options]
+ * @param {Event|null} [options.event]
+ * @param {TokenDocument|null} [options.token]
+ * @returns {Promise<boolean>}
+ */
+export async function rollOwn(actor, request, {event=null, token=null}={}) {
+  const marker = {noCard: true, actorUuid: actor.uuid, mode: request.mode ?? "public", system: game.system.id, type: request.type,
+    key: request.key, until: Date.now() + WAIT_MS};
+  pending.push(marker);
+  try {
+    const made = await getAdapter().roll(actor, request, {event, fastForward: false, token});
+    return made !== false;
+  } catch(err) {
+    console.error(`${MODULE_ID} | The roll failed`, err);
+    ui.notifications.error(t("SRR.Error.rollFailed", {name: actor.name}));
+    return false;
+  } finally {
     setTimeout(() => removeMarker(marker), 1500);
   }
 }
@@ -196,6 +222,11 @@ export function onPreCreateChatMessage(message, data, options, userId) {
   // A silent roll swallows its message, so it must be sure that this message is the roll it waits for
   if ( (marker.mode === "silent") && (getAdapter(marker.system).matches?.(message, marker) === false) ) return;
   removeMarker(marker);
+  if ( marker.noCard ) {
+    message.updateSource(rollVisibility(marker.mode, gmIds()));
+    debugTrace.add("link roll marked", {mode: marker.mode});
+    return;
+  }
   const answer = {cardId: marker.cardId, requestId: marker.requestId, entryId: marker.entryId};
   if ( marker.choice ) answer.choice = marker.choice;
   if ( marker.mode === "silent" ) {

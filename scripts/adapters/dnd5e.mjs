@@ -172,6 +172,25 @@ export const dnd5e = {
   defaultDc: null,
   dcChips: [5, 10, 12, 15, 18, 20, 25, 30],
   quick: ["skill:prc", "save:dex", "save:wis", "skill:ins", "skill:ste"],
+  /** A tie in a contest changes nothing: the situation stays as it was. */
+  tieStays: true,
+
+  /** Damage of saves: the types of the system, applied through the actor so resistances count. */
+  damage: {
+    /** @returns {{key: string, label: string}[]} */
+    types() {
+      return sortByLabel(Object.entries(CONFIG.DND5E?.damageTypes ?? {}).map(([key, d]) => ({key, label: loc(d?.label ?? key)})));
+    },
+
+    /**
+     * @param {Actor} actor
+     * @param {number} amount   Already halved or doubled by the save
+     * @param {string} type
+     */
+    async apply(actor, amount, type) {
+      return actor.applyDamage([{value: amount, type: type || undefined}]);
+    }
+  },
 
   /** @returns {Actor[]} */
   party() {

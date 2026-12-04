@@ -24,11 +24,13 @@ The window starts with your last roll. DC, advantage, results, group and note st
 | Roll | Advantage or disadvantage in D&D 5e, fortune or misfortune in Pathfinder 2e. The roll starts with it, players can still change it in the roll dialog. |
 | Results | *Public*: everyone sees the rolls and the card. *GM*: players see their own rolls, the other results are yours. *Blind*: nobody but the GM sees the results, not even the player who rolled. *Silent*: you roll for everyone at once, players get no prompt and no chat message, so they never learn that a roll was made. What a roll changes on the character stays visible: silent initiative stands in the combat tracker, death saves and hit dice change the sheet. |
 | Group | The card tells whether the group succeeds: when at least half succeed, when all succeed, or when one is enough. |
+| Contest and damage | A folded part below the group rule, see *Contested rolls* and *Saves with damage* below. |
 | Note | Optional text on the card, such as “The bridge sways”. |
 | NPCs roll at once | NPCs and other characters no player owns roll right away, without a dialog. |
 | Bookmark | Saves the request without who rolls as a preset. The cross on a preset deletes it. |
 | Roll secretly for all | The button next to *Send*: you roll for everyone who is ticked (the selected tokens, when *Selected* is open), whatever *Results* says. Players get no prompt and no chat message, the card with every total, pass or fail against the DC and the group outcome is whispered to the GMs alone. It is the *Silent* request in one click. |
 | Sent lately | The last 8 requests of this GM with the characters they went to, in a row above the buttons. A click sends one again at once, the cross forgets it. The circular arrow next to the bookmark repeats the last one. Characters that no longer exist are left out. Presets stay as they are: they hold no characters and fill the window instead of sending. |
+| Copy as journal link | The link button in the footer copies the setup as text for a journal, see *Journal links*. |
 | Planned for this scene | The calendar button next to the bookmark plans the request as a check for the scene you are viewing: a short label, who rolls (*Scene*, *Party*, *Selected* or *All*, worked out when you send it) and what happens after the use (*stays in the list* or *mark as done*). Planned checks stand in a row above the buttons. A click sends one at once, the window stays open for the next. With Shift, Ctrl or Alt held it loads the check into the window for a last change, and the calendar button then saves your change into that check instead of adding another. The pen changes label, who rolls, DC, whether players see it, results and group rule, the check mark marks a check as done or open again (a done check is crossed out but still works), the cross deletes it. A changed request is open again, a scene keeps up to 30 checks. |
 
 ### Planned checks in a Region
@@ -43,6 +45,53 @@ The Region behavior *Run planned check* (Region configuration, *Behaviors*) send
 | Player characters only | On by default: tokens whose character no player owns neither trigger the check nor roll |
 
 Only the active GM sends it, the other clients do nothing. Who rolls, the DC and the results come from the planned check, the *Who rolls* list of the check is not used. Entering is what counts, a Region does not send anything for a token that was inside already. Moving a token with the arrow keys or by dragging fires the event like any other movement.
+
+### Contested rolls
+
+Open *Contest and damage* and choose *Both roll*. The roll you picked on the left is side A, the characters ticked under *Who rolls* roll it. Side B is one character or NPC (the list offers your targeted tokens first, then the tokens of the viewed scene) with a roll of its own, for example Athletics against Acrobatics, or a group's Stealth against one Perception.
+
+* The card shows both sides with the roll each makes. Every character of side A stands against the one of side B, and the higher total wins. One against one says who wins, a group says how many of them beat side B. A tie is shown as a tie, and in D&D 5e a short line adds that the situation stays as it was.
+* NPCs roll at once when *NPCs roll at once* is on, like in any request. *Results* applies as always: players only see who won when they can see both totals.
+* A contest takes no DC, no group rule and no choice of rolls, and the rolls cannot be formulas or passive values. Each side may roll something different, so the roll buttons of the system must know both.
+* **Pathfinder 2e and Starfinder 2e have no opposed rolls.** There the second button is *Their DC*: only your side rolls, against the DC the other character's check sets (10 plus its modifier), for example Deception against the Perception DC. The card is a normal request with that DC and a line *against Troll: Perception*. Hooks and results are those of a normal request.
+* The hooks get `contest` (`type`, `key`, `form`) on the request, `side` (`"a"` or `"b"`) and, for each character of side A, `winner` (`"a"`, `"b"`, `"tie"` or `null` while a roll is missing) on the entries. `completed` comes when both sides have rolled.
+
+### Saves with damage
+
+With one saving throw chosen, *Contest and damage* offers *Damage*: a formula, the damage type of the game system and what those who pass take, *Half on success* or *None on success*. A DC is required, it tells who passes.
+
+* The damage is **rolled once, when you send the request**. The card shows the formula, the dice and the total to you alone. Players see only the type and the rule, never the amount, until it was applied to their character. The total stands in the stored request like the DC does, see *Storage*.
+* D&D 5e: those who fail take all of it, those who pass half (rounded down) or nothing. Pathfinder 2e: the basic save, critical success none, success half, failure full, critical failure double.
+* Under each character with a result the card shows what that character takes with an **Apply** button, and in the footer **Apply to all** applies the rest at once. After that the row shows what was applied (and what was really taken, when resistances changed it) with **Undo**. Undo gives back the hit points the damage took, so healing in between stays, and never goes above the maximum.
+* Only a GM sees the buttons and can apply. The damage goes through the game system: D&D 5e uses `actor.applyDamage` with the damage type, so resistances, immunities and vulnerabilities count (the half or doubled amount is what the system gets). Pathfinder 2e uses its own `applyDamage` with a damage roll of that type, so resistances and weaknesses count. Tormenta20 changes the hit points (PV) plainly. Other systems have no damage buttons, the field is greyed out.
+* Characters with no hit points to damage (a vehicle, a group) get a notice and are skipped.
+
+### Journal links
+
+`@Request[...]{label}` in a journal page, an item description or the chat becomes a button. The words in the brackets are the keys of the request window, separated by spaces:
+
+| Word | Means |
+| --- | --- |
+| `skill:ste`, `save:dex`, `check:str`, `tool:thief` | A roll as `type:key`, the same ids as in `rollTypes()`. Several rolls: each character picks one |
+| `formula="1d20 + 3"` `label="Hold your breath"` | A formula roll with its name |
+| `dc=15` `secret` | The DC, and `secret` keeps it from the players |
+| `gm` `blind` `silent` (or `mode=gm`) | Who sees the results, `public` is the default |
+| `adv` `dis` | Advantage or disadvantage (fortune and misfortune in Pathfinder) |
+| `group` `group=all` `group=any` | Group check with its rule, `half` is the default |
+| `note="Wet stones"` | Note on the card |
+| `who=party` | Who rolls: `scene`, `party`, `selected` or `all`. Without it the link asks the characters the request window would start with |
+| `damage=8d6` `type=fire` `half` or `none` | Damage of a save, needs a save and a DC |
+| `contest skill:ath vs skill:acr` | Both sides roll |
+| `contest skill:dec vs-dc skill:per` | Only the first side rolls, against the DC of the other (Pathfinder) |
+
+Examples: `@Request[skill:ste dc=15]`, `@Request[save:dex dc=14 secret]{Fire trap}`, `@Request[contest skill:ath vs skill:acr]`, `@Request[save:dex dc=15 damage=8d6 type=fire half]`, `@Request[formula="1d20 + 5" label="Hold your breath" dc=12 gm]`. A value with spaces goes in quotes. Without `{label}` the button names the roll and, for you, the DC.
+
+* **GM click:** sends the request to the characters the request window would start with (selected tokens, otherwise the scene's player characters, the party, all of them, those whose players are away left out). A contest takes the token you target as side B, with nothing targeted the window opens instead and tells you to target it.
+* **GM Shift click:** opens the request window with everything filled in and those characters ticked.
+* **Player click:** rolls the check for the player's own character through the game system (the controlled token, the assigned character, or a short choice when there are several) with the visibility of the link. A player never sees a secret DC or the damage: the button of a player holds only the rolls, the advantage, the visibility and a DC that is shown. Needs the setting *Players may roll from journal links* (on by default).
+* **Why a player click writes no card:** a card belongs to the GM, players can never create or change one, and a link in a journal is read by everyone. A card from a player click would be the player's own request with a DC the player chose from a text. The roll stands in the chat like any roll, whispered to the GMs when the link says `gm`, `blind` or `silent`, and the GM can send the same request from the link when a card is wanted.
+* A roll the active system does not have, a contest against a DC in a system without it, damage in a system that cannot apply it: the button is greyed out with a hint. A link that cannot be read (`contest` without `vs`) is greyed out too.
+* In the request window, the link button in the footer copies the current setup as such a link. `api.buildLink({rolls, values, contest, damage})` and `api.parseLink(text)` do the same from a macro.
 
 ### The card
 
@@ -124,6 +173,7 @@ Both can be changed in Foundry's *Configure Controls*.
 | Sound with a request | everyone | Plays Foundry's notification sound with a new request |
 | Your rolls skip the dialog | GM | GM rolls from the card skip the system's roll dialog |
 | Button in the token controls | GM | Shows the d20 in the token controls |
+| Players may roll from journal links | GM (world) | On by default. A player who clicks a request link rolls for their own character. Off: the links stay greyed out for players |
 | Run self test | GM | Checks what the module needs from Foundry and the system and reports in the chat |
 | Save debug file | GM | See below |
 
@@ -154,7 +204,7 @@ The first button in the module settings, *Sephral’s Modules* (GMs only), opens
 
 Planned checks are a flag of their scene (`flags.sephrals-roll-requests.planned`), so they travel with the scene and with its exports. They hold no characters, only the kind of list. The Region behavior keeps the tokens it already asked in the flag `fired` of the behavior.
 
-Each request lives in its chat message. Deleting the card deletes the request. The card holds the DC and all results, also when players do not see them on the card: the hiding happens in each player's browser, someone who reads the chat data in the browser console can find them.
+Each request lives in its chat message. Deleting the card deletes the request. The card holds the DC and all results, also when players do not see them on the card: the hiding happens in each player's browser, someone who reads the chat data in the browser console can find them. The same holds for the rolled damage of a save and what was applied to whom.
 
 ## Compatibility
 
@@ -170,6 +220,7 @@ Each request lives in its chat message. Deleting the card deletes the request. T
 | Function | Does |
 | --- | --- |
 | `request(options)` | Makes a request (GM) and returns its chat message. `options`: `actors` (actors, tokens or their UUIDs), `type` and `key` (see `rollTypes()`), or `choices` with two or more `{type, key}` so each character picks one, or `type: "formula"` with `formula` and `label`, plus optional `dc`, `showDc`, `mode` (`"public"`, `"gm"`, `"blind"`, `"silent"`), `advantage` (`"normal"`, `"advantage"`, `"disadvantage"`), `group` (`true` or `"half"`, `"all"`, `"any"`), `autoRollNpcs`, `note` |
+| `request(options)` with `contest` / `damage` | `contest: {type, key, actor, form}` makes the contested roll: `actors` are side A, `actor` (actor, token or uuid) is side B, `type`/`key` is A's roll and `contest.type`/`contest.key` B's. `form: "dc"` (Pathfinder) makes A roll against 10 plus B's modifier. `damage: {formula, type, rule}` (`rule` `"half"` or `"none"`, optional `total` instead of rolling) belongs to a save with a `dc` |
 | `rollSecretly(options)` | Like `request` with `mode: "silent"` (GM): rolls for every character at once, nothing reaches the players, the card is whispered to the GMs. Counts as a secret roll for all |
 | `repeat(index)` | Sends a recent request again (GM), `0` is the last one up to `7`. Returns its chat message or `null` |
 | `recentRequests()` | The recent requests of this GM, newest first: `{name, rolls, values, actors}` (stored as the client setting `recentRequests`, up to 8, identical requests move up) |
@@ -185,6 +236,9 @@ Each request lives in its chat message. Deleting the card deletes the request. T
 | `roll(messageId, actorUuid, options)` | Rolls for one character of a request (the GM for anyone, a player for own characters) |
 | `rollRemaining(messageId)` | Rolls for every character that has not rolled (GM) |
 | `reset(messageId, actorUuid)` | Takes a result back (GM) |
+| `applyDamage(messageId, actorUuid)` | Applies the damage of a save card to one character, or to everyone with a result and no damage yet when `actorUuid` is left out (GM). Returns how many took damage |
+| `undoDamage(messageId, actorUuid)` | Takes the damage back from one character (GM) |
+| `parseLink(text)` / `buildLink(input)` | Reads the text inside `@Request[...]` into a spec `{spec, error}`, or writes `{rolls: ["save:dex"], values: {dc: 14}, contest, damage}` as a link |
 | `runSelfTest()` | The self test (GM) |
 | `samples()` | The sample windows and cards: a list of `{id, label, group, open()}`, each `open()` shows a real window or card with made-up requests and saves nothing (for translators and testing) |
 | `saveDebugFile()` | Saves the debug file of Sephral’s modules (GM) |
@@ -201,16 +255,23 @@ await api.request({actors: canvas.tokens.controlled, choices: [{type: "skill", k
 // The GM rolls for everyone, the players hear nothing of it
 await api.request({actors: canvas.tokens.controlled, type: "skill", key: "prc", dc: 15, mode: "silent"});
 
+// Athletics against Acrobatics: the group against the troll
+await api.request({actors: canvas.tokens.controlled, type: "skill", key: "ath", contest: {type: "skill", key: "acr", actor: game.user.targets.first()}});
+
+// A Dexterity save with fire damage, half on success
+await api.request({actors: canvas.tokens.controlled, type: "save", key: "dex", dc: 15, damage: {formula: "8d6", type: "fire", rule: "half"}});
+
 // No roll at all: the passive values on a card for the GM
 await api.request({actors: canvas.tokens.controlled, type: "passive", key: "prc", dc: 15});
 ```
 
 ### Hooks
 
-Every client calls these hooks, so a module that changes documents should run its part on one client only, for example `game.user.isActiveGM`. Each hook receives the request in the form of `getRequest`: `id`, `messageId`, `type`, `key`, `formula`, `label`, `dc`, `mode`, `complete`, `passed`, `failed`, `group` and `entries` (each with `actorUuid`, `tokenUuid`, `name` and `result`: `total`, `success`, `degree`, `natural`, `messageId` of the roll, `userId`).
+Every client calls these hooks, so a module that changes documents should run its part on one client only, for example `game.user.isActiveGM`. Each hook receives the request in the form of `getRequest`: `id`, `messageId`, `type`, `key`, `formula`, `label`, `dc`, `mode`, `complete`, `passed`, `failed`, `group` and `contest`, `against`, `damage` (formula, type, rule, total) and `entries` (each with `actorUuid`, `tokenUuid`, `name`, `side`, `winner` and `result`: `total`, `success`, `degree`, `natural`, `messageId` of the roll, `userId`).
 
 | Hook | When |
 | --- | --- |
 | `sephrals-roll-requests.requested` | A request was made (only on the GM's client that made it) |
 | `sephrals-roll-requests.result` | A character's result arrived or changed (a reroll). Second argument: that entry |
+| `sephrals-roll-requests.damage` | The GM applied damage from a card. Argument: `{messageId, requestId, applied: [{actorUuid, amount}]}`, only on the client of that GM |
 | `sephrals-roll-requests.completed` | Every character has rolled. Again when a result the GM took back was rolled once more. A request for passive values calls it only on the GM's client that made it |

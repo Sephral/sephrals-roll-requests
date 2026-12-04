@@ -27,7 +27,7 @@ test("a DC is a whole number from 0 to 999 or none", () => {
 test("options get their defaults", () => {
   const options = normalizeOptions({type: "skill", key: "prc"});
   assert.deepEqual(options, {type: "skill", key: "prc", formula: "", label: "", dc: null, showDc: true, mode: "public",
-    advantage: "normal", group: false, groupRule: "half", autoRollNpcs: true, note: "", choices: []});
+    advantage: "normal", group: false, groupRule: "half", autoRollNpcs: true, note: "", choices: [], contest: null, damage: null});
 });
 
 test("options keep valid choices and drop invalid ones", () => {

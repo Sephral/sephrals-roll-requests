@@ -33,9 +33,10 @@ export function sampleActors() {
   const players = game.users.filter(user => !user.isGM);
   const mine = game.user.isGM ? null : game.user;
   const actors = new Map();
-  sampleCast().filter(member => member.side === "party").forEach((member, index) => {
+  // The troll stands against the party in the contest card, nobody owns it
+  sampleCast().filter(member => (member.side === "party") || (member.id === "troll")).forEach((member, index) => {
     const others = players.filter(user => user !== mine);
-    const owner = (mine && (index < 2)) ? mine : others[index % Math.max(others.length, 1)];
+    const owner = member.side !== "party" ? null : (mine && (index < 2)) ? mine : others[index % Math.max(others.length, 1)];
     const _id = `srrSample${member.id}`.padEnd(16, "0").slice(0, 16);
     const actor = new Actor({_id, name: member.name, img: member.img, type,
       ownership: {default: 0, ...(owner ? {[owner.id]: CONST.DOCUMENT_OWNERSHIP_LEVELS.OWNER} : {})}});
@@ -51,7 +52,7 @@ export function sampleActors() {
  */
 function sampleTexts() {
   const titles = Object.fromEntries(["perception", "dexterity", "strength", "stealth", "insight", "athletics", "acrobatics", "survival",
-    "investigation", "constitution", "wisdom", "reflex", "fighting", "agility"].map(key => [key, say(`roll.${key}`)]));
+    "investigation", "constitution", "wisdom", "reflex", "fighting", "agility", "deception"].map(key => [key, say(`roll.${key}`)]));
   const notes = Object.fromEntries(["ledge", "wall", "door", "formulaLabel", "formulaNote", "plannedBridge", "plannedRiver"]
     .map(key => [key, say(`note.${key}`)]));
   return {titles, notes};
@@ -195,7 +196,7 @@ async function openBehavior() {
 /* -------------------------------------------- */
 
 /** Result cards: sample id and group. */
-const CARDS = ["half", "all", "any", "secret", "blind", "choice", "formula", "passive"];
+const CARDS = ["half", "all", "any", "secret", "blind", "choice", "formula", "passive", "contest", "contestDc", "saveDamage"];
 const SYSTEM_CARDS = ["pf2e", "swade", "crucible", "daggerheart"];
 
 /**

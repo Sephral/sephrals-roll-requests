@@ -5,7 +5,7 @@
 
 import {addSettingsGear, esc, isShown, setting, t} from "./config.mjs";
 import {pendingFor} from "./request-model.mjs";
-import {canRoll, describe, openCards, requestOf} from "./requests.mjs";
+import {canRoll, describe, describeRoll, openCards, requestOf} from "./requests.mjs";
 import {advantageLabel, choiceButtons, metaLine} from "./card.mjs";
 import {rollEntry} from "./rolling.mjs";
 
@@ -63,7 +63,9 @@ export class RollPrompt extends ApplicationV2 {
       const note = request.note ? `<p class="srr-card-note">${esc(request.note)}</p>` : "";
       const rows = entries.map(entry => `<li class="srr-entry is-pending">
         <img class="srr-entry-img" src="${esc(entry.img || "icons/svg/mystery-man.svg")}" alt="">
-        <span class="srr-entry-name">${esc(entry.name)}</span>
+        <span class="srr-entry-name">${esc(entry.name)}${request.contest ? `<small>${esc(describeRoll(entry.side === "b"
+          ? {type: request.contest.type, key: request.contest.key, title: request.contest.title}
+          : {type: request.type, key: request.key, title: request.title}))}</small>` : ""}</span>
         ${request.choices?.length ? choiceButtons(request, "srrPromptRoll", entry, ` data-card-id="${esc(card.id)}"`)
           : `<button type="button" class="srr-roll" data-action="srrPromptRoll" data-card-id="${esc(card.id)}"
           data-entry-id="${esc(entry.id)}"><i class="fa-solid fa-dice-d20" inert></i> ${esc(t("SRR.Card.roll"))}</button>`}

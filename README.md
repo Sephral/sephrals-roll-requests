@@ -17,6 +17,7 @@
 * **Let them choose:** mark Athletics and Acrobatics and each player picks one.
 * **Secret when you want it:** hide the DC, keep the results for your eyes only, let nobody see their own roll, or roll silently so the players never notice. One click rolls secretly for all chosen characters, and recent requests can be sent again.
 * **Planned checks:** prepare "Perception DC 15, everyone in the scene, secret" ahead of time, send it with one click, or let a Region send it when a token walks in.
+* **Contests, damage and links:** Athletics against Acrobatics, a save that applies its damage in one click, and request buttons for your journal.
 * **Passive values:** compare passive Perception in D&D 5e without a roll, on a card only you see.
 * **Group checks:** half of the group, all of them or just one has to succeed, worked out for you.
 * **NPCs roll themselves:** characters without a player roll at once, and one click rolls the rest for anyone who is away.

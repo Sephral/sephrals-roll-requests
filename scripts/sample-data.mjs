@@ -35,12 +35,17 @@ export function sampleEntries(ids, uuidOf) {
  * @returns {object}
  */
 function make(spec, ctx) {
-  const {id, system = "dnd5e", entries = PARTY, results = [], title = "", choiceTitles = [], ...input} = spec;
+  const {id, system = "dnd5e", entries = PARTY, results = [], title = "", choiceTitles = [], sides = null, contestTitle = "", against = null,
+    damageSpec = null, ...input} = spec;
   const options = normalizeOptions(input);
   options.choices = options.choices.map((choice, index) => ({...choice, title: choiceTitles[index] ?? ""}));
   const request = buildRequest(options, sampleEntries(entries, ctx.uuidOf), {
     id: `sample-${id}`, system, title: options.type === "formula" ? "" : title, createdAt: Date.UTC(2026, 10, 22, 19, 30), userId: ctx.userId
   });
+  if ( sides ) request.entries.forEach((entry, index) => { entry.side = sides[index]; });
+  if ( request.contest ) request.contest.title = contestTitle;
+  if ( against ) request.against = against;
+  if ( damageSpec ) request.damage = {...request.damage, ...damageSpec};
   const scheme = SCHEMES[system] ?? "d20";
   for ( const [who, total, natural = null, extra = {}] of results ) {
     const {choice = null, duality = null, critfail = false, crit = false, ...rest} = extra;
@@ -84,6 +89,19 @@ export function sampleCards(ctx) {
     // Passive values: nobody rolls, the GM compares
     passive: make({id: "passive", type: "passive", key: "prc", title: T.perception, dc: 13, mode: "silent",
       results: [["ari", 14], ["mira", 11], ["tovin", 16], ["sela", 18]]}, ctx),
+    // A contest: the group against the troll, a tie among them
+    contest: make({id: "contest", type: "skill", key: "ath", title: T.athletics, contest: {type: "skill", key: "acr"}, contestTitle: T.acrobatics,
+      entries: ["ari", "mira", "tovin", "troll"], sides: ["a", "a", "a", "b"], note: ctx.notes.wall,
+      results: [["ari", 17, 12], ["mira", 9, 4], ["tovin", 12, 7], ["troll", 12, 9]]}, ctx),
+    // Pathfinder has no opposed rolls: the first side rolls against the other's DC
+    contestDc: make({id: "contestDc", system: "pf2e", type: "skill", key: "deception", title: T.deception, dc: 19,
+      against: {name: sampleCast().find(m => m.id === "troll").name, title: T.perception, dc: 19},
+      results: [["ari", 24, 14], ["mira", 17, 8], ["tovin", 31, 20], ["sela", 8, 3]]}, ctx),
+    // A save with damage: fire for everyone, half on success, one character took it already
+    saveDamage: make({id: "saveDamage", type: "save", key: "dex", title: T.dexterity, dc: 15,
+      damage: {formula: "8d6", type: "fire", rule: "half"}, damageSpec: {total: 27, dice: "5, 3, 4, 2, 6, 1, 4, 2",
+        applied: {"s-tovin": {amount: 27, taken: 27, before: {value: 36, temp: 0}, after: {value: 9, temp: 0}, userId: ctx.userId, at: Date.UTC(2026, 10, 22, 19, 32)}}},
+      results: [["ari", 18, 11], ["mira", 9, 4], ["tovin", 12, 6], ["sela", 15, 9]]}, ctx),
     // Other systems: the card follows the scheme of the system
     pf2e: make({id: "pf2e", system: "pf2e", type: "save", key: "reflex", title: T.reflex, dc: 20, advantage: "advantage", group: "half",
       results: [["ari", 31, 18], ["mira", 22, 12], ["tovin", 12, 5], ["sela", 8, 3]]}, ctx),

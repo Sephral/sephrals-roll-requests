@@ -13,7 +13,8 @@ export const TESTED_VERSIONS = {core: "14.371", dnd5e: "6.1.2", pf2e: "8.7.2", s
 export const HOOKS = {
   requested: `${MODULE_ID}.requested`,
   result: `${MODULE_ID}.result`,
-  completed: `${MODULE_ID}.completed`
+  completed: `${MODULE_ID}.completed`,
+  damage: `${MODULE_ID}.damage`
 };
 
 /**

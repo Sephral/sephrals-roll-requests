@@ -9,7 +9,7 @@ const ctx = {uuidOf: id => `Actor.${id}`, userId: "u1", titles, notes};
 
 test("every sample card is a valid request with results from the real judge", () => {
   const cards = sampleCards(ctx);
-  assert.deepEqual(Object.keys(cards).sort(), ["all", "any", "blind", "choice", "crucible", "daggerheart", "formula", "half", "pf2e", "passive", "secret", "swade"].sort());
+  assert.deepEqual(Object.keys(cards).sort(), ["all", "any", "blind", "choice", "contest", "contestDc", "crucible", "daggerheart", "formula", "half", "pf2e", "passive", "saveDamage", "secret", "swade"].sort());
   for ( const request of Object.values(cards) ) {
     assert.equal(request.entries.length, PARTY.length);
     for ( const entry of request.entries ) assert.match(entry.actorUuid, /^Actor\./);
@@ -42,4 +42,18 @@ test("the request window lists have sent, planned and saved entries", () => {
   assert.equal(lists.planned.length, 3);
   assert.ok(lists.planned.some(p => p.done));
   assert.equal(lists.presets.length, 2);
+});
+
+test("the contest and damage cards show what they promise", async () => {
+  const {contest, contestDc, saveDamage} = sampleCards(ctx);
+  const {contestOutcome} = await import("../scripts/request-model.mjs");
+  const {damageRows} = await import("../scripts/damage-model.mjs");
+  const outcome = contestOutcome(contest);
+  assert.deepEqual(outcome.pairs.map(p => p.winner), ["a", "b", "tie"]);
+  assert.equal(outcome.opponent.side, "b");
+  assert.equal(contestDc.against.dc, 19);
+  assert.equal(contestDc.contest, null);
+  const rows = damageRows(saveDamage, "d20");
+  assert.deepEqual(rows.map(r => r.amount), [13, 27, 27, 13]);
+  assert.ok(rows.find(r => r.entryId === "s-tovin").applied);
 });

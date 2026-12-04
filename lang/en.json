@@ -32,6 +32,10 @@
       "sceneControl": {
         "name": "Button in the token controls",
         "hint": "Shows the request button in the token controls on the left."
+      },
+      "playerLinks": {
+        "name": "Players may roll from journal links",
+        "hint": "A player who clicks a request link in a journal rolls the check for their own character. Off: only you can use the links, players see them greyed out."
       }
     },
     "Hud": {
@@ -292,7 +296,20 @@
         "any": "Group check, one is enough"
       },
       "difficulty": "Difficulty {dc}",
-      "difficultyHidden": "Secret difficulty"
+      "difficultyHidden": "Secret difficulty",
+      "against": "against {name}: {title}",
+      "contest": "{a} against {b}",
+      "versus": "against",
+      "pair": {
+        "a": "Wins",
+        "b": "Loses",
+        "tie": "Tie"
+      },
+      "contestWins": "{name} wins",
+      "contestTie": "Tie",
+      "contestScore": "{won} of {count} beat {name}",
+      "contestTies": "({count} tied)",
+      "contestStays": "A tie changes nothing, the situation stays as it was."
     },
     "Outcome": {
       "success": "Success",
@@ -315,7 +332,14 @@
       "unknownChoice": "This roll does not exist in this game system.",
       "noActor": "The character {name} cannot be found.",
       "rollFailed": "The roll for {name} failed, see the console.",
-      "noRoll": "No roll came from {name}. The game system does not allow it right now."
+      "noRoll": "No roll came from {name}. The game system does not allow it right now.",
+      "contestRoll": "Both sides of a contest need a roll of the game system, no formula or passive value.",
+      "contestNoActor": "Choose the other side of the contest.",
+      "contestNoDc": "The DC of the other side could not be worked out.",
+      "damageSave": "Damage belongs to one saving throw, without a contest.",
+      "damageDc": "Set a DC, so it is clear who passes the save.",
+      "damageSystem": "This game system cannot apply damage from a card.",
+      "damageFormula": "The damage formula is not valid."
     },
     "SELFTEST": {
       "Title": "Self test",
@@ -334,7 +358,9 @@
       "Choices": "The rolls of {system} cannot be read.",
       "Method": "The characters have no roll method {method} ({actor}).",
       "Judge": "Judging a result against the DC does not work.",
-      "Texts": "Texts are missing: {keys}"
+      "Texts": "Texts are missing: {keys}",
+      "Enricher": "The request links (@Request) are not registered with Foundry's text editor.",
+      "DamageRoll": "Pathfinder 2e has no damage roll class, so damage cannot count resistances."
     },
     "DEBUG": {
       "Title": "Debug file",
@@ -436,7 +462,10 @@
           "pf2e": "Card: Pathfinder 2e",
           "swade": "Card: Savage Worlds",
           "crucible": "Card: Crucible",
-          "daggerheart": "Card: Daggerheart"
+          "daggerheart": "Card: Daggerheart",
+          "contest": "Card: contest, group against one",
+          "contestDc": "Card: against the other's DC",
+          "saveDamage": "Card: save with damage"
         }
       },
       "roll": {
@@ -453,7 +482,8 @@
         "wisdom": "Wisdom",
         "reflex": "Reflex",
         "fighting": "Fighting",
-        "agility": "Agility"
+        "agility": "Agility",
+        "deception": "Deception"
       },
       "note": {
         "ledge": "The ledge crumbles under your feet.",
@@ -464,6 +494,69 @@
         "plannedBridge": "Ambush on the bridge",
         "plannedRiver": "Cold river"
       }
+    },
+    "More": {
+      "title": "Contest and damage"
+    },
+    "Contest": {
+      "title": "Contest",
+      "short": {
+        "off": "Off",
+        "roll": "Both roll",
+        "dc": "Their DC"
+      },
+      "form": {
+        "off": "No contest",
+        "roll": "Both sides roll and the higher total wins",
+        "dc": "Only your side rolls, against the other's DC (10 plus the modifier)"
+      },
+      "opponent": "Against",
+      "opponentRoll": "Their roll",
+      "targeted": "targeted",
+      "noOpponent": "No character on the scene",
+      "versusShort": "against"
+    },
+    "Damage": {
+      "title": "Damage",
+      "formula": "Damage formula",
+      "type": "Damage type",
+      "noType": "no type",
+      "ruleLabel": "On success",
+      "rule": {
+        "half": "Half on success",
+        "none": "None on success"
+      },
+      "line": "Damage {formula}: {total} {type}, {rule}",
+      "lineShort": "{type} damage, {rule}",
+      "apply": "Apply",
+      "applyAll": "Apply to all",
+      "applyHint": "Applies the damage through the game system, so resistances count",
+      "undo": "Undo",
+      "undoHint": "Gives the hit points back",
+      "took": "took {taken}",
+      "noHp": "{name} has no hit points to damage.",
+      "failed": "The damage could not be applied to {name}, see the console.",
+      "hintSave": "Damage is for a single saving throw without a contest.",
+      "hintOn": "Rolled once when you send. Those who pass take half or none, those who fail take it all.",
+      "hintBasic": "Rolled once when you send. A basic save: critical success none, success half, failure full, critical failure double."
+    },
+    "Link": {
+      "copy": "Copy as journal link",
+      "copied": "Copied: {link}",
+      "copyFailed": "The link could not be copied.",
+      "hintGm": "Click to ask the characters. Shift opens the request window.",
+      "hintPlayer": "Click to roll for your character",
+      "unknownRoll": "This roll does not exist in this game system.",
+      "noDcContest": "This game system has no contest against a DC.",
+      "noDamage": "This game system cannot apply damage from a card.",
+      "playersOff": "The GM has switched off rolling from links.",
+      "targetFirst": "Target the other side of the contest, then click again. The window is open meanwhile.",
+      "noCharacter": "You have no character to roll for.",
+      "whichCharacter": "Which character rolls?",
+      "whichRoll": "Which roll?",
+      "errorNoRoll": "This link names no roll. Write it like skill:ste.",
+      "errorContest": "A contest needs one roll, then vs and the other roll.",
+      "errorDamage": "Damage needs a save, a DC and no contest."
     }
   }
 }

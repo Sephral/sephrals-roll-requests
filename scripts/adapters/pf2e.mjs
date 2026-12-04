@@ -106,6 +106,42 @@ export const pf2e = {
   dcChips: [10, 15, 20, 25, 30, 35, 40],
   quick: ["skill:perception", "save:reflex", "save:will", "skill:stealth", "skill:athletics"],
 
+  /**
+   * The DC another character sets with a roll: 10 plus the modifier of the statistic. Pathfinder has no opposed rolls,
+   * so the other side's check becomes a DC.
+   * @param {Actor} actor
+   * @param {string} type
+   * @param {string} key
+   * @returns {number|null}
+   */
+  modifier(actor, type, key) {
+    const statistic = actor?.getStatistic?.(key) ?? (type === "save" ? actor?.saves?.[key] : actor?.skills?.[key]);
+    const mod = Number(statistic?.mod ?? statistic?.check?.mod);
+    return Number.isFinite(mod) ? mod : null;
+  },
+
+  /** Damage of saves: the basic save through the actor, so resistances and weaknesses count. */
+  damage: {
+    /** @returns {{key: string, label: string}[]} */
+    types() {
+      return sortByLabel(Object.entries(engineConfig()?.damageTypes ?? {}).map(([key, label]) => ({key, label: loc(label?.label ?? label)})));
+    },
+
+    /**
+     * @param {Actor} actor
+     * @param {number} amount   Already halved or doubled by the save
+     * @param {string} type
+     * @param {{token?: TokenDocument|null}} [options]
+     */
+    async apply(actor, amount, type, {token=null}={}) {
+      const found = token ?? actor.token ?? actor.getActiveTokens?.(false, true)?.[0] ?? {name: actor.name, combatant: null, actor};
+      const DamageRoll = CONFIG.Dice?.rolls?.find(roll => roll.name === "DamageRoll");
+      if ( !DamageRoll || !type ) return actor.applyDamage({damage: amount, token: found});
+      const roll = await new DamageRoll(`(${amount})[${type}]`).evaluate();
+      return actor.applyDamage({damage: roll, token: found});
+    }
+  },
+
   /** @returns {Actor[]} */
   party() {
     return [...(game.actors.party?.members ?? [])];

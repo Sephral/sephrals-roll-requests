@@ -6,7 +6,9 @@
 
 import {getAdapter, rollGroups} from "./adapters/index.mjs";
 import {MODULE_ID, addSettingsGear, esc, fromUuidQuiet, isShown, setting, t} from "./config.mjs";
-import {ADVANTAGE, CHOOSABLE, GROUP_RULES, MODES, parseRollId, recentRecord, rollId} from "./request-model.mjs";
+import {ADVANTAGE, CHOOSABLE, DAMAGE_RULES, GROUP_RULES, MODES, parseRollId, recentRecord, rollId} from "./request-model.mjs";
+import {damageSupported, damageTypes} from "./damage.mjs";
+import {buildLink} from "./link-model.mjs";
 import {createPlanned, deletePlanned, editPlanned, planned, sendPlanned} from "./planned.mjs";
 import {PLANNED_AFTER, PLANNED_WHO, plannedText} from "./planned-model.mjs";
 import {createRequest, createSecretRequest, entriesFrom, playerOwners, recentRequests, rememberRequest,
@@ -110,7 +112,8 @@ export class RequestWindow extends ApplicationV2 {
       srrAddPlayer: RequestWindow.#onAddPlayer,
       srrDcChip: RequestWindow.#onDcChip,
       srrDcShown: RequestWindow.#onDcShown,
-      srrOption: RequestWindow.#onOption
+      srrOption: RequestWindow.#onOption,
+      srrCopyLink: RequestWindow.#onCopyLink
     }
   };
 
@@ -137,6 +140,12 @@ export class RequestWindow extends ApplicationV2 {
 
   /** The roll groups of this drawing. */
   #groupCache = null;
+
+  /** Whether the part "Contest and damage" is open. */
+  #moreOpen = false;
+
+  /** What the list of opponents showed last, to draw it again only when it changed. */
+  #opponentSignature = "";
 
   /** The planned check that was loaded into the window, so a save changes it instead of adding another. */
   #fromPlanned = null;
@@ -165,7 +174,16 @@ export class RequestWindow extends ApplicationV2 {
       : d.type ? [rollId(d.type, d.type === "formula" ? "" : d.key)] : null;
     const remembered = Array.isArray(last.rolls) ? last.rolls : last.type ? [rollId(last.type, last.key)] : null;
     const group = d.group === true ? (d.groupRule ?? "half") : GROUP_RULES.includes(d.group) ? d.group : "off";
+    const contest = d.contest ? {form: d.contest.form === "dc" ? "dc" : "roll", roll: rollId(d.contest.type, d.contest.key),
+      actor: this.#uuidOf(d.contest.actor)} : null;
     return {
+      contest: contest?.form ?? "off",
+      vsRoll: contest?.roll ?? "",
+      vsActor: contest?.actor ?? "",
+      damage: !!d.damage,
+      damageFormula: d.damage?.formula ?? "",
+      damageType: d.damage?.type ?? "",
+      damageRule: DAMAGE_RULES.includes(d.damage?.rule) ? d.damage.rule : "half",
       rolls: given ?? remembered ?? [],
       formula: d.formula ?? last.formula ?? "",
       label: d.label ?? last.label ?? "",
@@ -177,6 +195,17 @@ export class RequestWindow extends ApplicationV2 {
       note: d.note ?? "",
       autoRollNpcs: d.autoRollNpcs ?? last.autoRollNpcs ?? true
     };
+  }
+
+  /**
+   * The key of an actor or token given to the window: the uuid of the actor, or of an unlinked token.
+   * @param {Actor|TokenDocument|Token|string|null} [source]
+   * @returns {string}
+   */
+  #uuidOf(source) {
+    const doc = typeof source === "string" ? fromUuidQuiet(source) : (source?.document ?? source);
+    if ( !doc ) return "";
+    return doc.documentName === "Token" ? candidateUuid(doc) : (doc.uuid ?? "");
   }
 
   /**
@@ -541,6 +570,93 @@ export class RequestWindow extends ApplicationV2 {
     }
   }
 
+  /**
+   * The characters the other side of a contest can be: what the GM targets first, then the tokens of the viewed
+   * scene, then the actors added to the window.
+   * @returns {{uuid: string, name: string, target: boolean}[]}
+   */
+  #opponents() {
+    const list = [];
+    const seen = new Set();
+    const add = (doc, target=false) => {
+      if ( !doc?.actor ) return;
+      const uuid = candidateUuid(doc);
+      if ( seen.has(uuid) ) return;
+      seen.add(uuid);
+      list.push({uuid, name: doc.name, target});
+    };
+    for ( const token of game.user?.targets ?? [] ) add(token.document, true);
+    for ( const token of canvas?.scene?.tokens ?? [] ) add(token);
+    for ( const uuid of this.#extra ) {
+      const doc = fromUuidQuiet(uuid);
+      if ( doc?.documentName === "Token" ) add(doc);
+      else if ( doc && !seen.has(doc.uuid) ) {
+        seen.add(doc.uuid);
+        list.push({uuid: doc.uuid, name: doc.name, target: false});
+      }
+    }
+    return list;
+  }
+
+  /**
+   * The options of the opponent choice.
+   * @returns {string}
+   */
+  #opponentOptions() {
+    const list = this.#opponents();
+    const picked = new Set(this.#picked);
+    const current = list.some(item => item.uuid === this.#values.vsActor) ? this.#values.vsActor
+      : (list.find(item => item.target) ?? list.find(item => !picked.has(item.uuid)) ?? list[0])?.uuid ?? "";
+    this.#values.vsActor = current;
+    const options = list.map(item => `<option value="${esc(item.uuid)}"${item.uuid === current ? " selected" : ""}>${esc(item.name)}${item.target ? ` (${esc(t("SRR.Contest.targeted"))})` : ""}</option>`).join("");
+    return options || `<option value="">${esc(t("SRR.Contest.noOpponent"))}</option>`;
+  }
+
+  /**
+   * The options of the roll of the other side: every roll of the system that has an opposed result.
+   * @returns {string}
+   */
+  #vsRollOptions() {
+    const groups = this.#groups().filter(group => !["formula", "passive", "combat", "flat"].includes(group.type));
+    const current = this.#values.vsRoll;
+    return groups.map(group => `<optgroup label="${esc(t(`SRR.Section.${group.type}`))}">${group.options.map(option => {
+      const id = rollId(group.type, option.key);
+      return `<option value="${esc(id)}"${id === current ? " selected" : ""}>${esc(this.#rollText({...option, type: group.type}))}</option>`;
+    }).join("")}</optgroup>`).join("");
+  }
+
+  /**
+   * The part "Contest and damage": a second roll against another character, and damage for a save.
+   * @returns {string}
+   */
+  #moreHtml() {
+    const values = this.#values;
+    const adapter = getAdapter();
+    const forms = ["off", "roll", ...(adapter.modifier ? ["dc"] : [])];
+    const contest = this.#optionRow("contest", t("SRR.Contest.title"), values.contest, forms.map(id => ({id,
+      icon: {off: "fa-minus", roll: "fa-hand-fist", dc: "fa-bullseye"}[id], label: t(`SRR.Contest.short.${id}`), tooltip: t(`SRR.Contest.form.${id}`)})));
+    const types = damageTypes(adapter);
+    const typeSelect = types.length ? `<select name="damageType" aria-label="${esc(t("SRR.Damage.type"))}"><option value="">${esc(t("SRR.Damage.noType"))}</option>${types.map(type =>
+      `<option value="${esc(type.key)}"${type.key === values.damageType ? " selected" : ""}>${esc(type.label)}</option>`).join("")}</select>` : "";
+    const rules = `<select name="damageRule" aria-label="${esc(t("SRR.Damage.ruleLabel"))}">${DAMAGE_RULES.map(rule =>
+      `<option value="${rule}"${rule === values.damageRule ? " selected" : ""}>${esc(t(`SRR.Damage.rule.${rule}`))}</option>`).join("")}</select>`;
+    return `<details class="srr-more"${this.#moreOpen ? " open" : ""}>
+      <summary>${iconHtml("fa-swords")}<span>${esc(t("SRR.More.title"))}</span></summary>
+      <div class="srr-contest">${contest}
+        <div class="srr-contest-fields">
+          <label><span>${esc(t("SRR.Contest.opponent"))}</span><select name="vsActor">${this.#opponentOptions()}</select></label>
+          <label><span>${esc(t("SRR.Contest.opponentRoll"))}</span><select name="vsRoll">${this.#vsRollOptions()}</select></label>
+        </div></div>
+      <div class="srr-damage"${damageSupported(adapter) ? "" : " hidden"}>
+        <label class="srr-check"><input type="checkbox" name="damage"${values.damage ? " checked" : ""}> ${esc(t("SRR.Damage.title"))}</label>
+        <div class="srr-damage-fields">
+          <input type="text" name="damageFormula" value="${esc(values.damageFormula)}" placeholder="8d6" aria-label="${esc(t("SRR.Damage.formula"))}">
+          ${typeSelect}${rules}
+        </div>
+        <p class="srr-damage-hint"></p>
+      </div></details>`;
+  }
+
   /** @override */
   async _renderHTML(context) {
     const {adapter, groups} = context;
@@ -589,6 +705,7 @@ export class RequestWindow extends ApplicationV2 {
           ${advantage}
           <div>${modes}<p class="srr-mode-hint"></p></div>
           ${group}
+          ${this.#moreHtml()}
           <label class="srr-note"><i class="fa-solid fa-pen" inert></i>
             <input type="text" name="note" maxlength="200" value="${esc(values.note)}" placeholder="${esc(t("SRR.Request.noteHint"))}" aria-label="${esc(t("SRR.Request.note"))}"></label>
           <label class="srr-check" data-tooltip="${esc(t("SRR.Request.autoRollNpcs"))}"><input type="checkbox" name="autoRollNpcs"${values.autoRollNpcs ? " checked" : ""}> ${esc(t("SRR.Request.autoRollShort"))}</label>
@@ -598,6 +715,7 @@ export class RequestWindow extends ApplicationV2 {
         <div class="srr-foot-tools">
           <button type="button" class="srr-preset-save" data-action="srrPresetSave" data-tooltip="${esc(t("SRR.Request.presetSave"))}" aria-label="${esc(t("SRR.Request.presetSave"))}"><i class="fa-solid fa-bookmark" inert></i></button>
           <button type="button" class="srr-planned-save" data-action="srrPlannedSave"><i class="fa-solid fa-calendar-plus" inert></i></button>
+          <button type="button" class="srr-copy-link" data-action="srrCopyLink" data-tooltip="${esc(t("SRR.Link.copy"))}" aria-label="${esc(t("SRR.Link.copy"))}"><i class="fa-solid fa-link" inert></i></button>
           <button type="button" class="srr-repeat-last" data-action="srrRepeat" data-index="0" data-tooltip="${esc(t("SRR.Request.repeat"))}" aria-label="${esc(t("SRR.Request.repeat"))}"><i class="fa-solid fa-rotate-right" inert></i></button>
           <span class="srr-rq-hint" data-tooltip="${esc(t("SRR.Request.choiceHint"))}">${iconHtml("fa-circle-info")}<span>${esc(t("SRR.Request.choiceHint"))}</span></span>
         </div>
@@ -630,6 +748,14 @@ export class RequestWindow extends ApplicationV2 {
     this.element.addEventListener("change", event => this.#onChange(event));
     this.element.addEventListener("keydown", event => this.#onKeyDown(event));
     this.selectionHook = Hooks.on("controlToken", () => this.#onSelection());
+    this.targetHook = Hooks.on("targetToken", () => {
+      if ( isShown(this) && (this.#values?.contest !== "off") ) this.#syncMore();
+    });
+    this.element.addEventListener("toggle", event => {
+      if ( !event.target?.classList?.contains("srr-more") ) return;
+      this.#moreOpen = event.target.open;
+      this.#keepOnScreen();
+    }, true);
     this.element.querySelector("input[name=filter]")?.focus();
   }
 
@@ -637,6 +763,7 @@ export class RequestWindow extends ApplicationV2 {
   _onClose(options) {
     super._onClose(options);
     Hooks.off("controlToken", this.selectionHook);
+    Hooks.off("targetToken", this.targetHook);
     clearTimeout(this.#selectionTimer);
   }
 
@@ -696,6 +823,7 @@ export class RequestWindow extends ApplicationV2 {
       }
     }
     form.querySelector(".srr-repeat-last")?.toggleAttribute("disabled", !this.#recentList().length);
+    this.#syncMore();
     const plan = form.querySelector(".srr-planned-save");
     if ( plan ) {
       const text = t(this.#fromPlanned && this.#plannedList().some(item => item.id === this.#fromPlanned) ? "SRR.Planned.saveChange" : "SRR.Planned.save");
@@ -704,6 +832,44 @@ export class RequestWindow extends ApplicationV2 {
       plan.toggleAttribute("disabled", !canvas?.scene);
     }
     this.#applyToolTab();
+  }
+
+  /** The window grew (a part opened): move it up when its bottom edge would leave the screen. */
+  #keepOnScreen() {
+    requestAnimationFrame(() => {
+      if ( isShown(this) ) this.setPosition({top: this.position.top});
+    });
+  }
+
+  /** Bring the part "Contest and damage" in line with the values. */
+  #syncMore() {
+    const form = this.element;
+    const values = this.#values;
+    const adapter = getAdapter();
+    const contest = values.contest !== "off";
+    const fields = form.querySelector(".srr-contest-fields");
+    const hidden = fields?.classList.contains("is-hidden");
+    fields?.classList.toggle("is-hidden", !contest);
+    if ( fields && (hidden === contest) ) this.#keepOnScreen();
+    // The list of opponents follows the targets and the scene
+    const signature = contest ? this.#opponents().map(item => `${item.uuid}${item.target}`).join("|") : "";
+    if ( contest && (signature !== this.#opponentSignature) ) {
+      this.#opponentSignature = signature;
+      const select = form.querySelector("select[name=vsActor]");
+      if ( select ) select.innerHTML = this.#opponentOptions();
+    }
+    const first = parseRollId(values.rolls[0] ?? "").type;
+    const damageOk = damageSupported(adapter) && (values.rolls.length === 1) && (first === "save") && !contest;
+    const damage = form.querySelector(".srr-damage");
+    if ( damage ) {
+      damage.classList.toggle("is-disabled", !damageOk);
+      for ( const field of damage.querySelectorAll("input, select") ) field.disabled = !damageOk || ((field.name !== "damage") && !values.damage);
+      const hint = damage.querySelector(".srr-damage-hint");
+      if ( hint ) hint.textContent = damageOk ? (values.damage ? t(adapter.scheme === "pf2e" ? "SRR.Damage.hintBasic" : "SRR.Damage.hintOn") : "") : t("SRR.Damage.hintSave");
+    }
+    for ( const button of form.querySelectorAll("[data-option=contest]") ) {
+      button.disabled = (button.dataset.value !== "off") && values.rolls.some(id => ["formula", "passive", "combat", "flat"].includes(parseRollId(id).type));
+    }
   }
 
   /** Show the tools of the open tab; a filter looks through all of them. */
@@ -767,7 +933,11 @@ export class RequestWindow extends ApplicationV2 {
       const roll = rolls.get(id);
       return roll ? this.#rollText(roll) : id;
     };
-    const text = this.#values.rolls.map(name).join(` ${t("SRR.Request.or")} `);
+    let text = this.#values.rolls.map(name).join(` ${t("SRR.Request.or")} `);
+    if ( this.#values.contest !== "off" ) {
+      const other = rolls.get(this.#values.vsRoll);
+      text = `${text} ${t("SRR.Contest.versusShort")} ${other ? this.#rollText(other) : ""}`;
+    }
     if ( form.dc === "" || form.dc === null ) return text;
     const dcName = getAdapter().dcName ?? "dc";
     return `${text}, ${form.showDc ? t(`SRR.Card.${dcName}`, {dc: form.dc}) : t(`SRR.Request.secretValue.${dcName}`, {dc: form.dc})}`;
@@ -780,8 +950,12 @@ export class RequestWindow extends ApplicationV2 {
   #request() {
     const values = this.#values;
     const first = parseRollId(values.rolls[0]);
+    const contest = (values.contest !== "off") && values.vsRoll ? {...parseRollId(values.vsRoll), form: values.contest, actor: values.vsActor} : undefined;
+    const damageOn = values.damage && !contest && (values.rolls.length === 1) && (first.type === "save");
     return {
       ...first,
+      contest,
+      damage: damageOn ? {formula: values.damageFormula, type: values.damageType, rule: values.damageRule} : undefined,
       choices: values.rolls.length > 1 ? values.rolls.map(parseRollId) : undefined,
       formula: values.formula,
       label: values.label,
@@ -814,7 +988,7 @@ export class RequestWindow extends ApplicationV2 {
       this.#values[name] = value;
       this.#values.rolls = ["formula:"];
     }
-    else if ( ["dc", "note"].includes(name) ) this.#values[name] = value;
+    else if ( ["dc", "note", "damageFormula"].includes(name) ) this.#values[name] = value;
     else return;
     this.#sync();
   }
@@ -832,6 +1006,14 @@ export class RequestWindow extends ApplicationV2 {
       this.#sync();
     }
     else if ( box.name === "autoRollNpcs" ) this.#values.autoRollNpcs = box.checked;
+    else if ( box.name === "damage" ) {
+      this.#values.damage = box.checked;
+      this.#sync();
+    }
+    else if ( ["vsActor", "vsRoll", "damageType", "damageRule"].includes(box.name) ) {
+      this.#values[box.name] = box.value;
+      this.#sync();
+    }
   }
 
   /**
@@ -1086,7 +1268,37 @@ export class RequestWindow extends ApplicationV2 {
    */
   static #onOption(event, target) {
     this.#values[target.dataset.option] = target.dataset.value;
+    if ( target.dataset.option === "contest" ) {
+      this.#opponentSignature = "";
+      // The other side starts with the same roll, a different one is a click away
+      if ( (target.dataset.value !== "off") && !this.#values.vsRoll ) {
+        this.#values.vsRoll = this.#values.rolls.find(id => id !== "formula:") ?? "";
+        const select = this.element.querySelector("select[name=vsRoll]");
+        if ( select ) select.value = this.#values.vsRoll;
+      }
+    }
     this.#sync();
+  }
+
+  /**
+   * Copy the request as a journal link, `@Request[...]`.
+   * @this {RequestWindow}
+   */
+  static async #onCopyLink() {
+    const values = this.#values;
+    const contest = values.contest !== "off" && values.vsRoll ? {roll: values.vsRoll, form: values.contest} : null;
+    const first = parseRollId(values.rolls[0] ?? "");
+    const damage = values.damage && !contest && (values.rolls.length === 1) && (first.type === "save")
+      ? {formula: values.damageFormula, type: values.damageType, rule: values.damageRule} : null;
+    const text = buildLink({rolls: values.rolls, values, contest, damage});
+    try {
+      if ( game.clipboard?.copyPlainText ) await game.clipboard.copyPlainText(text);
+      else await navigator.clipboard.writeText(text);
+      ui.notifications.info(t("SRR.Link.copied", {link: text}));
+      if ( !this.isSample ) countFeature(MODULE_ID, "linkCopied");
+    } catch {
+      ui.notifications.warn(t("SRR.Link.copyFailed"));
+    }
   }
 
   /**

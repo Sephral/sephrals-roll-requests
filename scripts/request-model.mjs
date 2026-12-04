@@ -55,7 +55,8 @@ export function parseDc(value) {
  * @returns {object}
  */
 export function normalizeOptions(input={}) {
-  const choices = normalizeChoices(input.choices);
+  const contest = normalizeContest(input.contest, input);
+  const choices = contest ? [] : normalizeChoices(input.choices);
   const type = choices.length ? choices[0].type : String(input.type ?? "").trim();
   if ( !type ) throw new Error("SRR.Error.noType");
   const key = choices.length ? choices[0].key : String(input.key ?? "").trim();
@@ -63,6 +64,7 @@ export function normalizeOptions(input={}) {
   if ( (type === "formula") && !formula ) throw new Error("SRR.Error.noFormula");
   if ( (type !== "formula") && !key ) throw new Error("SRR.Error.noKey");
   const rule = GROUP_RULES.find(r => (r === input.group) || (r === input.groupRule)) ?? "half";
+  const damage = normalizeDamage(input.damage, {type, dc: parseDc(input.dc), contest});
   return {
     type,
     key: type === "formula" ? "" : key,
@@ -75,12 +77,98 @@ export function normalizeOptions(input={}) {
     // A passive value is no roll and a hit die knows no advantage
     advantage: ((type === "passive") || (key === "hitDie")) ? "normal"
       : ADVANTAGE.includes(input.advantage) ? input.advantage : "normal",
-    group: !!input.group,
+    group: contest ? false : !!input.group,
     groupRule: rule,
     autoRollNpcs: input.autoRollNpcs !== false,
     note: String(input.note ?? "").trim().slice(0, NOTE_LENGTH),
-    choices
+    choices,
+    contest,
+    damage
   };
+}
+
+/** Rolls that cannot stand on either side of a contest: they have no opposed result. */
+const NO_CONTEST = ["formula", "passive", "combat", "flat"];
+
+/** How a contest runs: both sides roll, or only the first side rolls against the other's DC (10 plus the modifier). */
+export const CONTEST_FORMS = ["roll", "dc"];
+
+/**
+ * The second side of a contest. Both sides must be real rolls, no formula or passive value.
+ * @param {*} contest   {type, key, form?}
+ * @param {object} input
+ * @returns {{type: string, key: string, form: string}|null}
+ */
+export function normalizeContest(contest, input={}) {
+  if ( !contest ) return null;
+  const type = String(contest.type ?? "").trim();
+  const key = String(contest.key ?? "").trim();
+  const own = String(input.type ?? "").trim();
+  if ( !type || !key || !own || NO_CONTEST.includes(type) || NO_CONTEST.includes(own) ) throw new Error("SRR.Error.contestRoll");
+  return {type, key, form: CONTEST_FORMS.includes(contest.form) ? contest.form : "roll"};
+}
+
+/** What a save does to those who pass: half damage, or none. */
+export const DAMAGE_RULES = ["half", "none"];
+
+/** Longest formula of a damage roll. */
+const DAMAGE_FORMULA_LENGTH = 120;
+
+/**
+ * The damage of a save request. Only saves carry damage, and a DC is needed to tell who passed.
+ * @param {*} damage   {formula, type?, rule?, total?}
+ * @param {object} context   {type, dc, contest}
+ * @returns {{formula: string, type: string, rule: string, total: number|null}|null}
+ */
+export function normalizeDamage(damage, {type, dc, contest}={}) {
+  if ( !damage ) return null;
+  const formula = String(damage.formula ?? "").trim().slice(0, DAMAGE_FORMULA_LENGTH);
+  const total = Number(damage.total);
+  if ( !formula && !Number.isFinite(total) ) return null;
+  if ( (type !== "save") || contest ) throw new Error("SRR.Error.damageSave");
+  if ( dc === null ) throw new Error("SRR.Error.damageDc");
+  return {
+    formula,
+    type: String(damage.type ?? "").trim(),
+    rule: DAMAGE_RULES.includes(damage.rule) ? damage.rule : "half",
+    total: (damage.total !== null) && (damage.total !== undefined) && (damage.total !== "") && Number.isFinite(total) ? Math.max(0, Math.round(total)) : null
+  };
+}
+
+/**
+ * The roll an entry makes: the second side of a contest rolls its own roll, everyone else the roll of the request
+ * (or the chosen one).
+ * @param {object} request
+ * @param {object} entry
+ * @param {string|null} [choice]
+ * @returns {{type: string, key: string}}
+ */
+export function rollOf(request, entry, choice=null) {
+  if ( request?.contest && (request.contest.form !== "dc") && (entry?.side === "b") ) {
+    return {type: request.contest.type, key: request.contest.key};
+  }
+  return pickChoice(request, choice);
+}
+
+/**
+ * Who wins a contest. The first side wins with the higher total; every character of the first side stands against the
+ * one of the second side. A pair with a missing result has no winner yet.
+ * @param {object} request
+ * @returns {{opponent: object|null, pairs: {entryId: string, winner: "a"|"b"|"tie"|null}[], a: number, b: number, tie: number,
+ *   complete: boolean}|null}  null when the request is no contest
+ */
+export function contestOutcome(request) {
+  if ( !request?.contest || (request.contest.form === "dc") ) return null;
+  const entries = request.entries ?? [];
+  const opponent = entries.find(entry => entry.side === "b") ?? null;
+  const theirs = Number(request.results?.[opponent?.id]?.total);
+  const pairs = entries.filter(entry => entry.side !== "b").map(entry => {
+    const mine = Number(request.results?.[entry.id]?.total);
+    const ready = request.results?.[entry.id] && request.results?.[opponent?.id] && Number.isFinite(mine) && Number.isFinite(theirs);
+    return {entryId: entry.id, winner: !ready ? null : mine > theirs ? "a" : mine < theirs ? "b" : "tie"};
+  });
+  const count = winner => pairs.filter(pair => pair.winner === winner).length;
+  return {opponent, pairs, a: count("a"), b: count("b"), tie: count("tie"), complete: pairs.every(pair => pair.winner !== null)};
 }
 
 /**
@@ -320,6 +408,7 @@ export function pendingFor(request, owns) {
  */
 export function publicResult(request, messageId) {
   const summary = summarize(request);
+  const winners = new Map((contestOutcome(request)?.pairs ?? []).map(pair => [pair.entryId, pair.winner]));
   return {
     id: request.id,
     messageId,
@@ -331,6 +420,10 @@ export function publicResult(request, messageId) {
     mode: request.mode,
     choices: request.choices ?? [],
     groupRule: request.groupRule ?? "half",
+    contest: request.contest ? {type: request.contest.type, key: request.contest.key, form: request.contest.form} : null,
+    against: request.against ? {...request.against} : null,
+    damage: request.damage ? {formula: request.damage.formula, type: request.damage.type, rule: request.damage.rule,
+      total: request.damage.total ?? null} : null,
     group: summary.group,
     complete: summary.complete,
     passed: summary.passed,
@@ -339,6 +432,8 @@ export function publicResult(request, messageId) {
       actorUuid: entry.actorUuid,
       tokenUuid: entry.tokenUuid ?? null,
       name: entry.name,
+      side: entry.side ?? null,
+      winner: winners.get(entry.id) ?? null,
       result: request.results?.[entry.id] ? {...request.results[entry.id]} : null
     }))
   };
@@ -393,8 +488,12 @@ export const RECENT_REQUEST_LIMIT = 8;
  */
 export function recentRecord({rolls, values, actors, name}) {
   const {formula="", label="", dc="", showDc=true, mode="public", advantage="normal", group="off", note="", autoRollNpcs=true} = values ?? {};
-  return {name: String(name ?? ""), rolls: [...rolls], actors: [...new Set(actors)],
+  const record = {name: String(name ?? ""), rolls: [...rolls], actors: [...new Set(actors)],
     values: {formula, label, dc, showDc, mode, advantage, group, note, autoRollNpcs}};
+  // A contest or damage is part of the request only when it was set
+  if ( values?.contest && (values.contest !== "off") ) Object.assign(record.values, {contest: values.contest, vsRoll: values.vsRoll ?? "", vsActor: values.vsActor ?? ""});
+  if ( values?.damage ) Object.assign(record.values, {damage: true, damageFormula: values.damageFormula ?? "", damageType: values.damageType ?? "", damageRule: values.damageRule ?? "half"});
+  return record;
 }
 
 /**
@@ -438,6 +537,9 @@ export function requestFromRecent(record, parsedRolls) {
     advantage: values.advantage,
     group: values.group === "off" ? false : values.group,
     note: values.note,
-    autoRollNpcs: values.autoRollNpcs !== false
+    autoRollNpcs: values.autoRollNpcs !== false,
+    contest: values.contest && (values.contest !== "off") && values.vsRoll
+      ? {...parseRollId(values.vsRoll), form: values.contest, actor: values.vsActor} : undefined,
+    damage: values.damage ? {formula: values.damageFormula, type: values.damageType, rule: values.damageRule} : undefined
   };
 }

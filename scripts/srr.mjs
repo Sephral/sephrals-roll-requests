@@ -5,6 +5,9 @@ import {onRenderBehaviorConfig, planned, createPlanned, editPlanned, deletePlann
 import {onActorContextOptions, onRenderTokenHUD} from "./entry-points.mjs";
 import {saveDebugFile} from "./debug-file.mjs";
 import {registerHubModule} from "./hub.mjs";
+import {registerEnricher, registerLinkClicks} from "./links.mjs";
+import {applyDamage, undoDamage} from "./damage.mjs";
+import {buildLink, parseLink} from "./link-model.mjs";
 import {renderCard} from "./card.mjs";
 import {applyModuleLanguage} from "./language.mjs";
 import {openPrompt, refreshPrompt} from "./prompt-app.mjs";
@@ -23,6 +26,7 @@ const TOOL = "srrRequest";
 
 Hooks.once("init", () => {
   registerHubModule({moduleId: MODULE_ID, tested: TESTED_VERSIONS});
+  registerEnricher();
   registerSettings({
     language: value => changeLanguage(value, redraw),
     redraw,
@@ -30,8 +34,8 @@ Hooks.once("init", () => {
   });
   // Counted only on the active GM's client, like every Sephral module
   registerUsage(MODULE_ID, {
-    features: ["request", "groupCheck", "formula", "gmRoll", "silent", "passive", "choice", "preset", "gmRollAll", "requestRepeated", "requestFromHud", "requestFromDirectory", "plannedCreated", "plannedSent", "plannedRegion", "addPlayerPicked", "reactionRequest", "experienceRequest"],
-    settings: ["theme", "promptWindow", "promptSound", "gmFastForward"]
+    features: ["request", "groupCheck", "formula", "gmRoll", "silent", "passive", "choice", "preset", "gmRollAll", "requestRepeated", "requestFromHud", "requestFromDirectory", "plannedCreated", "plannedSent", "plannedRegion", "addPlayerPicked", "reactionRequest", "experienceRequest", "contest", "contestDc", "saveDamage", "damageApplied", "damageAppliedAll", "damageUndone", "linkSent", "linkWindow", "linkRolled", "linkCopied"],
+    settings: ["theme", "promptWindow", "promptSound", "gmFastForward", "playerLinks"]
   });
   game.keybindings.register(MODULE_ID, "openRequest", {
     name: "SRR.Keys.openRequest",
@@ -73,6 +77,7 @@ Hooks.once("init", () => {
     onDeleteChatMessage(message, options, userId);
     if ( requestOf(message) ) refreshPrompt();
   });
+  registerLinkClicks();
   game.modules.get(MODULE_ID).api = {
     /** Ask for rolls (GM): {actors, type, key, choices, formula, label, dc, showDc, mode, advantage, group, groupRule, autoRollNpcs, note}. */
     request: createRequest,
@@ -112,6 +117,22 @@ Hooks.once("init", () => {
     },
     /** Roll every open entry of a card (GM). */
     rollRemaining: (messageId, options) => rollRemaining(game.messages.get(messageId), options),
+    /** Apply the damage of a save card (GM): to one character by its actor or token uuid, or to everyone with a result. Returns how many took damage. */
+    applyDamage: (messageId, actorUuid=null) => {
+      const card = game.messages.get(messageId);
+      const entry = actorUuid ? requestOf(card)?.entries.find(e => (e.actorUuid === actorUuid) || (e.tokenUuid === actorUuid)) : null;
+      return (actorUuid && !entry) ? Promise.resolve(0) : applyDamage(card, entry?.id ?? null);
+    },
+    /** Take the damage back from one character of a save card (GM). */
+    undoDamage: (messageId, actorUuid) => {
+      const card = game.messages.get(messageId);
+      const entry = requestOf(card)?.entries.find(e => (e.actorUuid === actorUuid) || (e.tokenUuid === actorUuid));
+      return entry ? undoDamage(card, entry.id) : Promise.resolve(false);
+    },
+    /** Read the text of a journal link, `@Request[...]`, into a request: {spec, error}. */
+    parseLink: text => parseLink(text),
+    /** Write a request as a journal link: {rolls: ["save:dex"], values: {dc: 14}, contest, damage}. */
+    buildLink: input => buildLink(input),
     /** Take a result back so it can be rolled again (GM). */
     reset: (messageId, actorUuid) => {
       const card = game.messages.get(messageId);

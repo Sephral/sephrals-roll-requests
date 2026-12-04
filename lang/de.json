@@ -32,6 +32,10 @@
       "sceneControl": {
         "name": "Knopf in der Token-Leiste",
         "hint": "Zeigt den Knopf für Anforderungen in der Token-Leiste links."
+      },
+      "playerLinks": {
+        "name": "Spieler dürfen über Journal-Links würfeln",
+        "hint": "Wer als Spieler in einem Journal auf einen Anfrage-Link klickt, würfelt die Probe für den eigenen Charakter. Aus: Nur du kannst die Links benutzen, die Spieler sehen sie ausgegraut."
       }
     },
     "Hud": {
@@ -292,7 +296,20 @@
         "any": "Gruppenprobe, einer reicht"
       },
       "difficulty": "Schwierigkeit {dc}",
-      "difficultyHidden": "Geheime Schwierigkeit"
+      "difficultyHidden": "Geheime Schwierigkeit",
+      "against": "gegen {name}: {title}",
+      "contest": "{a} gegen {b}",
+      "versus": "gegen",
+      "pair": {
+        "a": "Gewinnt",
+        "b": "Verliert",
+        "tie": "Gleichstand"
+      },
+      "contestWins": "{name} gewinnt",
+      "contestTie": "Gleichstand",
+      "contestScore": "{won} von {count} schlagen {name}",
+      "contestTies": "({count} gleichauf)",
+      "contestStays": "Ein Gleichstand ändert nichts, es bleibt, wie es war."
     },
     "Outcome": {
       "success": "Erfolg",
@@ -315,7 +332,14 @@
       "unknownChoice": "Diesen Wurf gibt es in diesem Spielsystem nicht.",
       "noActor": "Der Charakter {name} ist nicht zu finden.",
       "rollFailed": "Der Wurf für {name} ist fehlgeschlagen, siehe Konsole.",
-      "noRoll": "Von {name} kam kein Wurf. Das Spielsystem lässt ihn gerade nicht zu."
+      "noRoll": "Von {name} kam kein Wurf. Das Spielsystem lässt ihn gerade nicht zu.",
+      "contestRoll": "Beide Seiten einer Vergleichsprobe brauchen einen Wurf des Spielsystems, keine Formel und keinen passiven Wert.",
+      "contestNoActor": "Wähle die andere Seite der Vergleichsprobe.",
+      "contestNoDc": "Der SG der anderen Seite ließ sich nicht berechnen.",
+      "damageSave": "Schaden gehört zu einem einzelnen Rettungswurf, ohne Vergleichsprobe.",
+      "damageDc": "Lege einen SG fest, damit klar ist, wer den Rettungswurf besteht.",
+      "damageSystem": "Dieses Spielsystem kann keinen Schaden von einer Karte anwenden.",
+      "damageFormula": "Die Schadensformel ist nicht gültig."
     },
     "SELFTEST": {
       "Title": "Selbsttest",
@@ -334,7 +358,9 @@
       "Choices": "Die Würfe von {system} lassen sich nicht lesen.",
       "Method": "Die Charaktere haben keine Wurfmethode {method} ({actor}).",
       "Judge": "Das Bewerten eines Ergebnisses gegen den SG funktioniert nicht.",
-      "Texts": "Es fehlen Texte: {keys}"
+      "Texts": "Es fehlen Texte: {keys}",
+      "Enricher": "Die Anfrage-Links (@Request) sind nicht im Texteditor von Foundry angemeldet.",
+      "DamageRoll": "Pathfinder 2e hat keine Schadenswurf-Klasse, daher zählen bei Schaden keine Resistenzen."
     },
     "DEBUG": {
       "Title": "Debug-Datei",
@@ -436,7 +462,10 @@
           "pf2e": "Karte: Pathfinder 2e",
           "swade": "Karte: Savage Worlds",
           "crucible": "Karte: Crucible",
-          "daggerheart": "Karte: Daggerheart"
+          "daggerheart": "Karte: Daggerheart",
+          "contest": "Karte: Vergleichsprobe, Gruppe gegen einen",
+          "contestDc": "Karte: gegen den SG der anderen",
+          "saveDamage": "Karte: Rettungswurf mit Schaden"
         }
       },
       "roll": {
@@ -453,7 +482,8 @@
         "wisdom": "Weisheit",
         "reflex": "Reflex",
         "fighting": "Kämpfen",
-        "agility": "Gewandtheit"
+        "agility": "Gewandtheit",
+        "deception": "Täuschung"
       },
       "note": {
         "ledge": "Der Felsvorsprung bricht unter euren Füßen weg.",
@@ -464,6 +494,69 @@
         "plannedBridge": "Hinterhalt an der Brücke",
         "plannedRiver": "Kalter Fluss"
       }
+    },
+    "More": {
+      "title": "Vergleichsprobe und Schaden"
+    },
+    "Contest": {
+      "title": "Vergleichsprobe",
+      "short": {
+        "off": "Aus",
+        "roll": "Beide würfeln",
+        "dc": "Ihr SG"
+      },
+      "form": {
+        "off": "Keine Vergleichsprobe",
+        "roll": "Beide Seiten würfeln, das höhere Ergebnis gewinnt",
+        "dc": "Nur deine Seite würfelt, gegen den SG der anderen (10 plus Modifikator)"
+      },
+      "opponent": "Gegen",
+      "opponentRoll": "Ihr Wurf",
+      "targeted": "anvisiert",
+      "noOpponent": "Kein Charakter in der Szene",
+      "versusShort": "gegen"
+    },
+    "Damage": {
+      "title": "Schaden",
+      "formula": "Schadensformel",
+      "type": "Schadensart",
+      "noType": "ohne Art",
+      "ruleLabel": "Bei Erfolg",
+      "rule": {
+        "half": "Bei Erfolg die Hälfte",
+        "none": "Bei Erfolg keiner"
+      },
+      "line": "Schaden {formula}: {total} {type}, {rule}",
+      "lineShort": "{type}schaden, {rule}",
+      "apply": "Anwenden",
+      "applyAll": "Allen anwenden",
+      "applyHint": "Wendet den Schaden über das Spielsystem an, Resistenzen zählen also mit",
+      "undo": "Rückgängig",
+      "undoHint": "Gibt die Trefferpunkte zurück",
+      "took": "erlitt {taken}",
+      "noHp": "{name} hat keine Trefferpunkte, die verletzt werden könnten.",
+      "failed": "Der Schaden konnte bei {name} nicht angewendet werden, siehe Konsole.",
+      "hintSave": "Schaden gibt es nur für einen einzelnen Rettungswurf ohne Vergleichsprobe.",
+      "hintOn": "Wird einmal beim Senden gewürfelt. Wer besteht, erleidet die Hälfte oder nichts, wer scheitert, den vollen Schaden.",
+      "hintBasic": "Wird einmal beim Senden gewürfelt. Einfacher Rettungswurf: kritischer Erfolg nichts, Erfolg die Hälfte, Fehlschlag voll, kritischer Fehlschlag doppelt."
+    },
+    "Link": {
+      "copy": "Als Journal-Link kopieren",
+      "copied": "Kopiert: {link}",
+      "copyFailed": "Der Link konnte nicht kopiert werden.",
+      "hintGm": "Klicken, um die Charaktere zu fragen. Mit Umschalt öffnet sich das Anfragefenster.",
+      "hintPlayer": "Klicken, um für deinen Charakter zu würfeln",
+      "unknownRoll": "Diesen Wurf gibt es in diesem Spielsystem nicht.",
+      "noDcContest": "Dieses Spielsystem kennt keine Vergleichsprobe gegen einen SG.",
+      "noDamage": "Dieses Spielsystem kann keinen Schaden von einer Karte anwenden.",
+      "playersOff": "Die SL hat das Würfeln über Links abgeschaltet.",
+      "targetFirst": "Visiere die andere Seite an und klicke noch einmal. Das Fenster ist solange offen.",
+      "noCharacter": "Du hast keinen Charakter, für den du würfeln könntest.",
+      "whichCharacter": "Welcher Charakter würfelt?",
+      "whichRoll": "Welcher Wurf?",
+      "errorNoRoll": "Dieser Link nennt keinen Wurf. Schreib ihn wie skill:ste.",
+      "errorContest": "Eine Vergleichsprobe braucht einen Wurf, dann vs und den anderen Wurf.",
+      "errorDamage": "Schaden braucht einen Rettungswurf, einen SG und keine Vergleichsprobe."
     }
   }
 }

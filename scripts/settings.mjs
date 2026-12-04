@@ -19,7 +19,8 @@ export const SETTINGS = {
   promptWindow: {type: Boolean, default: true, scope: "client"},
   promptSound: {type: Boolean, default: true, scope: "client"},
   gmFastForward: {type: Boolean, default: true, scope: "client", gm: true},
-  sceneControl: {type: Boolean, default: true, scope: "client", gm: true, onChange: "controls"}
+  sceneControl: {type: Boolean, default: true, scope: "client", gm: true, onChange: "controls"},
+  playerLinks: {type: Boolean, default: true, scope: "world", gm: true, onChange: "redraw"}
 };
 
 /**

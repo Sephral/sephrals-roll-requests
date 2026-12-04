@@ -5,7 +5,9 @@
 
 import {getAdapter, rollGroups} from "./adapters/index.mjs";
 import {MODULE_ID, TESTED_VERSIONS, esc, t} from "./config.mjs";
-import {judge, summarize} from "./request-model.mjs";
+import {contestOutcome, judge, summarize} from "./request-model.mjs";
+import {damageAmount, damageFactor} from "./damage-model.mjs";
+import {parseLink} from "./link-model.mjs";
 
 /** The roll method each adapter needs on an actor, by roll type. */
 const METHODS = {
@@ -50,6 +52,18 @@ async function checkAll() {
   const judged = judge({total: 15, natural: 10}, 12, scheme);
   check(judged.success === true, "SRR.SELFTEST.Judge");
   check(summarize({entries: [{id: "a"}], results: {a: {success: true}}}).complete, "SRR.SELFTEST.Judge");
+
+  // Contests, damage and journal links
+  const contest = {contest: {form: "roll"}, entries: [{id: "a"}, {id: "b", side: "b"}], results: {a: {total: 12}, b: {total: 9}}};
+  check(contestOutcome(contest)?.pairs[0]?.winner === "a", "SRR.SELFTEST.Judge");
+  check(damageAmount(10, damageFactor("half", scheme, {success: true, degree: "success"})) === 5, "SRR.SELFTEST.Judge");
+  check(parseLink("save:dex dc=14 damage=2d6 type=fire half").spec?.damage?.formula === "2d6", "SRR.SELFTEST.Judge");
+  check((CONFIG.TextEditor?.enrichers ?? []).some(e => e?.pattern?.source?.startsWith("@Request")), "SRR.SELFTEST.Enricher");
+  if ( adapter.damage?.apply ) {
+    const actor = game.actors.find(a => adapter.isCharacter(a)) ?? game.actors.contents[0];
+    if ( actor ) check(typeof actor.applyDamage === "function" || !!adapter.damage.hpPath, "SRR.SELFTEST.Method", {method: "applyDamage", actor: actor.name});
+    if ( adapter.id === "pf2e" ) check(!!CONFIG.Dice?.rolls?.find(roll => roll.name === "DamageRoll"), "SRR.SELFTEST.DamageRoll");
+  }
 
   const keys = ["SRR.Request.title", "SRR.Card.roll", "SRR.Prompt.title", "SRR.Mode.public", "SRR.Type.formula"];
   const missing = keys.filter(key => !game.i18n.has(key));

@@ -6,7 +6,9 @@
 
 import {getAdapter} from "./adapters/index.mjs";
 import {MODULE_ID, esc, setting, t} from "./config.mjs";
-import {rollId, summarize, viewFor} from "./request-model.mjs";
+import {contestOutcome, rollId, summarize, viewFor} from "./request-model.mjs";
+import {damageRows, openDamage} from "./damage-model.mjs";
+import {applyDamage, damageSupported, undoDamage} from "./damage.mjs";
 import {canRoll, describe, describeChoice, describeRoll, requestOf, resetEntry} from "./requests.mjs";
 import {gmFastForward, rollEntry, rollRemaining} from "./rolling.mjs";
 
@@ -20,6 +22,7 @@ export function metaLine(request, dcVisible) {
   const parts = [];
   const adapter = getAdapter(request.system);
   const dcKey = `SRR.Card.${adapter.dcName ?? "dc"}`;
+  if ( request.against ) parts.push(t("SRR.Card.against", {name: request.against.name, title: request.against.title ?? ""}));
   if ( request.dc !== null ) {
     if ( dcVisible ) parts.push(t(dcKey, {dc: request.dc}) + (request.showDc ? "" : ` (${t("SRR.Card.hidden")})`));
     else parts.push(t(game.i18n.has(`SRR.Card.${adapter.dcName}Hidden`) ? `SRR.Card.${adapter.dcName}Hidden` : "SRR.Card.dcHidden"));
@@ -89,7 +92,7 @@ export function choiceButtons(request, action, entry, data="") {
  * @param {boolean} rollable
  * @returns {string}
  */
-function resultCell(request, entry, view, rollable) {
+function resultCell(request, entry, view, rollable, mark=null) {
   const result = request.results?.[entry.id];
   if ( !result ) {
     if ( rollable && request.choices?.length ) return "";
@@ -110,11 +113,99 @@ function resultCell(request, entry, view, rollable) {
   // Daggerheart: the Hope or Fear of the roll shows with the total, a critical success says it itself
   const duality = result.duality ? dualityChip(result.duality) : "";
   const outcome = (shown.outcome && !(duality && (result.degree === "criticalSuccess"))) ? outcomeText(result, scheme) : "";
-  const icon = !shown.outcome || (result.success === null) ? ""
+  let icon = !shown.outcome || (result.success === null) ? ""
     : result.success ? `<i class="fa-solid fa-circle-check srr-pass" inert></i>`
     : `<i class="fa-solid fa-circle-xmark srr-fail" inert></i>`;
+  let words = outcome;
+  // A contest: the pair shows who won
+  if ( mark ) {
+    icon = mark === "a" ? `<i class="fa-solid fa-circle-check srr-pass" inert></i>` : mark === "b" ? `<i class="fa-solid fa-circle-xmark srr-fail" inert></i>`
+      : `<i class="fa-solid fa-equals srr-tie" inert></i>`;
+    words = t(`SRR.Card.pair.${mark}`);
+  }
   return `<span class="srr-outcome">${natural}<strong class="srr-total">${esc(result.total)}</strong>${icon}`
-    + `${outcome ? `<small>${esc(outcome)}</small>` : ""}${duality}</span>`;
+    + `${words ? `<small>${esc(words)}</small>` : ""}${duality}</span>`;
+}
+
+/**
+ * The damage a character takes, under its row: for the GM the amount with its Apply button or the undo, for others what
+ * was applied.
+ * @param {object} row       From `damageRows`
+ * @param {object} request
+ * @param {boolean} isGM
+ * @param {boolean} canApply
+ * @param {object} entry
+ * @returns {string}
+ */
+function damageCell(row, request, isGM, canApply, entry) {
+  if ( !row || (row.amount === null) ) return "";
+  const type = request.damage.type ? damageTypeLabel(request) : "";
+  const what = `${row.amount}${type ? ` ${type}` : ""}`;
+  if ( row.applied ) {
+    const taken = Number.isFinite(row.applied.taken) && (row.applied.taken !== row.applied.amount)
+      ? ` <small>${esc(t("SRR.Damage.took", {taken: row.applied.taken}))}</small>` : "";
+    const undo = isGM ? `<button type="button" class="srr-dmg-undo" data-action="srrDamageUndo" data-entry-id="${esc(entry.id)}"
+      data-tooltip="${esc(t("SRR.Damage.undoHint"))}"><i class="fa-solid fa-rotate-left" inert></i> ${esc(t("SRR.Damage.undo"))}</button>` : "";
+    return `<span class="srr-dmg is-applied"><i class="fa-solid fa-heart-crack" inert></i> ${esc(what)}${taken} ${undo}</span>`;
+  }
+  if ( !isGM ) return "";
+  const apply = canApply ? `<button type="button" class="srr-dmg-apply" data-action="srrDamageApply" data-entry-id="${esc(entry.id)}"
+    data-tooltip="${esc(t("SRR.Damage.applyHint"))}"><i class="fa-solid fa-heart-crack" inert></i> ${esc(t("SRR.Damage.apply"))}</button>` : "";
+  return `<span class="srr-dmg"><i class="fa-solid fa-burst" inert></i> ${esc(what)} ${apply}</span>`;
+}
+
+/**
+ * The name of the damage type of a request, in the language of the viewer.
+ * @param {object} request
+ * @returns {string}
+ */
+function damageTypeLabel(request) {
+  try {
+    return getAdapter(request.system).damage?.types?.().find(type => type.key === request.damage.type)?.label ?? request.damage.type;
+  } catch {
+    return request.damage.type;
+  }
+}
+
+/**
+ * The line of the damage under the title.
+ * @param {object} request
+ * @param {boolean} isGM
+ * @returns {string}
+ */
+function damageLine(request, isGM) {
+  const {damage} = request;
+  const type = damage.type ? damageTypeLabel(request) : "";
+  const rule = t(`SRR.Damage.rule.${damage.rule}`);
+  if ( !isGM ) return `<p class="srr-card-dmg">${esc(t("SRR.Damage.lineShort", {type: type || t("SRR.Damage.noType"), rule}))}</p>`;
+  const dice = damage.dice ? ` (${damage.dice})` : "";
+  return `<p class="srr-card-dmg"><i class="fa-solid fa-burst" inert></i> ${esc(t("SRR.Damage.line", {formula: damage.formula || "",
+    total: damage.total, type: type || t("SRR.Damage.noType"), rule}))}${esc(dice)}</p>`;
+}
+
+/**
+ * The summary line of a contest.
+ * @param {object} request
+ * @param {object} outcome   From `contestOutcome`
+ * @returns {string}
+ */
+function contestFoot(request, outcome) {
+  const count = outcome.pairs.length;
+  const name = outcome.opponent?.name ?? "";
+  const adapter = getAdapter(request.system);
+  let text;
+  if ( count === 1 ) {
+    const pair = outcome.pairs[0];
+    const mine = request.entries.find(e => e.id === pair.entryId)?.name ?? "";
+    text = pair.winner === "a" ? t("SRR.Card.contestWins", {name: mine}) : pair.winner === "b" ? t("SRR.Card.contestWins", {name})
+      : t("SRR.Card.contestTie");
+  }
+  else {
+    text = t("SRR.Card.contestScore", {won: outcome.a, count, name});
+    if ( outcome.tie ) text += ` ${t("SRR.Card.contestTies", {count: outcome.tie})}`;
+  }
+  if ( outcome.tie && adapter.tieStays ) text += ` ${t("SRR.Card.contestStays")}`;
+  return text;
 }
 
 /**
@@ -126,25 +217,41 @@ export function cardHtml(request) {
   const isGM = game.user.isGM;
   const view = viewFor(request, {isGM, owns: entry => canRoll(entry)});
   const summary = summarize(request);
-  const rows = request.entries.map(entry => {
+  const adapter = getAdapter(request.system);
+  const contest = contestOutcome(request);
+  // The winner of a pair shows when the viewer sees both totals
+  const opponent = contest?.opponent ?? null;
+  const pairShown = entry => !!contest && (isGM || (view.entry(entry).total && !!opponent && view.entry(opponent).total));
+  const winnerOf = entry => (pairShown(entry) ? contest?.pairs.find(pair => pair.entryId === entry.id)?.winner : null) ?? null;
+  const damage = request.damage ? damageRows(request, adapter.scheme) : [];
+  const canApply = isGM && !!request.damage && damageSupported(adapter);
+  const ordered = contest ? [...request.entries.filter(e => e.side !== "b"), ...request.entries.filter(e => e.side === "b")] : request.entries;
+  const rows = ordered.map(entry => {
     const result = request.results?.[entry.id];
     const rollable = !result && canRoll(entry);
     const shown = view.entry(entry);
-    const state = !result ? "pending" : (!shown.outcome || (result.success === null)) ? "rolled"
-      : result.success ? "success" : "failure";
+    const winner = winnerOf(entry);
+    const state = !result ? "pending" : winner ? (winner === "a" ? "success" : winner === "b" ? "failure" : "rolled")
+      : (contest || !shown.outcome || (result.success === null)) ? "rolled" : result.success ? "success" : "failure";
     const reset = isGM && result && (request.type !== "passive") ? `<button type="button" class="srr-reset" data-action="srrReset"
       data-entry-id="${esc(entry.id)}" data-tooltip="${esc(t("SRR.Card.reset"))}"
       aria-label="${esc(t("SRR.Card.reset"))}"><i class="fa-solid fa-rotate-left" inert></i></button>` : "";
     const chosen = result?.choice ? `<small>${esc(describeChoice(request, result.choice))}</small>` : "";
     const choices = rollable && request.choices?.length ? choiceButtons(request, "srrRoll", entry) : "";
-    return `<li class="srr-entry is-${state}" data-entry-id="${esc(entry.id)}">
+    // In a contest each side shows which roll it makes
+    const side = contest ? `<small>${esc(describeRoll(entry.side === "b" ? {type: request.contest.type, key: request.contest.key, title: request.contest.title}
+      : {type: request.type, key: request.key, title: request.title}))}</small>` : "";
+    const separator = contest && (entry.side === "b") ? `<li class="srr-vs" aria-hidden="true"><span>${esc(t("SRR.Card.versus"))}</span></li>` : "";
+    const hurt = damageCell((isGM || shown.total) ? damage.find(row => row.entryId === entry.id) : null, request, isGM, canApply, entry);
+    return `${separator}<li class="srr-entry is-${state}${entry.side === "b" ? " is-opponent" : ""}" data-entry-id="${esc(entry.id)}">
       <img class="srr-entry-img" src="${esc(entry.img || "icons/svg/mystery-man.svg")}" alt="">
-      <span class="srr-entry-name">${esc(entry.name)}${chosen}</span>
-      <span class="srr-entry-result">${resultCell(request, entry, view, rollable)}</span>${reset}${choices}</li>`;
+      <span class="srr-entry-name">${esc(entry.name)}${chosen || side}</span>
+      <span class="srr-entry-result">${resultCell(request, entry, view, rollable, winner)}</span>${reset}${choices}${hurt ? `<div class="srr-entry-dmg">${hurt}</div>` : ""}</li>`;
   }).join("");
 
   let foot;
   if ( !summary.complete ) foot = t("SRR.Card.progress", {rolled: summary.rolled, count: summary.count});
+  else if ( contest ) foot = (isGM || (request.mode === "public")) ? contestFoot(request, contest) : t("SRR.Card.allRolled");
   else if ( view.summary && (request.dc !== null || summary.passed + summary.failed > 0) ) {
     foot = t("SRR.Card.passed", {passed: summary.passed, count: summary.count});
   }
@@ -155,11 +262,14 @@ export function cardHtml(request) {
     <i class="fa-solid fa-forward" inert></i> ${esc(t("SRR.Card.rollRest"))}</button>` : "";
   const note = request.note ? `<p class="srr-card-note">${esc(request.note)}</p>` : "";
   const meta = metaLine(request, view.dc);
+  const hurtLine = request.damage ? damageLine(request, isGM) : "";
+  const applyAll = canApply && openDamage(request, adapter.scheme).length ? `<button type="button" class="srr-rest srr-dmg-all" data-action="srrDamageAll">
+    <i class="fa-solid fa-heart-crack" inert></i> ${esc(t("SRR.Damage.applyAll"))}</button>` : "";
   return `<div class="srr-card" data-srr-theme="${esc(theme())}">
     <header class="srr-card-head"><i class="fa-solid fa-dice-d20" inert></i><div>
       <strong>${esc(describe(request))}</strong>${meta ? `<span class="srr-card-meta">${esc(meta)}</span>` : ""}</div></header>
-    ${note}<ol class="srr-entries">${rows}</ol>
-    <footer class="srr-card-foot"><span>${esc(foot)}</span>${group}${rest}</footer></div>`;
+    ${note}${hurtLine}<ol class="srr-entries">${rows}</ol>
+    <footer class="srr-card-foot"><span>${esc(foot)}</span>${group}${applyAll}${rest}</footer></div>`;
 }
 
 /**
@@ -227,6 +337,15 @@ async function onCardClick(event, message) {
         break;
       case "srrRollRest":
         await rollRemaining(card);
+        break;
+      case "srrDamageApply":
+        if ( entry ) await applyDamage(card, entry.id);
+        break;
+      case "srrDamageAll":
+        await applyDamage(card);
+        break;
+      case "srrDamageUndo":
+        if ( entry ) await undoDamage(card, entry.id);
         break;
     }
   } finally {

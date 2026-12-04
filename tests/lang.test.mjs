@@ -91,6 +91,13 @@ test("every key used by scripts exists", async () => {
     used.add(`SRR.Request.secretValue.${name}`);
   }
   for ( const g of ["success", "failure"] ) used.add(`SRR.Card.group.${g}`);
+  for ( const key of ["a", "b", "tie"] ) used.add(`SRR.Card.pair.${key}`);
+  for ( const key of ["off", "roll", "dc"] ) {
+    used.add(`SRR.Contest.short.${key}`);
+    used.add(`SRR.Contest.form.${key}`);
+  }
+  for ( const key of ["half", "none"] ) used.add(`SRR.Damage.rule.${key}`);
+  for ( const key of ["contest", "contestDc", "saveDamage"] ) used.add(`SRR.Sample.entry.card.${key}`);
   for ( const key of used ) if ( key.endsWith(".") ) used.delete(key);
   // A namespace handed to a helper that adds the last part is no key of its own
   const missing = [...used].filter(key => !enKeys.has(key) && ![...enKeys].some(k => k.startsWith(`${key}.`)));

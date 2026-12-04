@@ -6,7 +6,7 @@
  */
 
 import {judge} from "../request-model.mjs";
-import {firstTotal, loc, naturalD20, rollFormula, sortByLabel} from "./common.mjs";
+import {firstTotal, loc, naturalD20, plainDamage, rollFormula, sortByLabel} from "./common.mjs";
 
 /** The six attributes in the order of the character sheet, with icon and color (Font Awesome, part of Foundry). */
 const ATTRIBUTE_LOOKS = {
@@ -120,6 +120,13 @@ export const tormenta20 = {
   defaultDc: null,
   dcChips: [10, 15, 20, 25, 30, 35, 40],
   quick: ["skill:perc", "save:refl", "save:fort", "save:vont", "skill:furt"],
+
+  /** Damage of saves: a plain change of the hit points (PV), the system has no damage types to count. */
+  damage: {
+    hpPath: "system.attributes.pv.value",
+    types: () => [],
+    apply: (actor, amount) => plainDamage(actor, amount, "system.attributes.pv.value")
+  },
 
   /** @returns {object[]} */
   groups() {

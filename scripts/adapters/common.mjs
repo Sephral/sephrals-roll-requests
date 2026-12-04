@@ -82,3 +82,50 @@ export function loc(value) {
   const i18n = globalThis.game?.i18n;
   return i18n?.has?.(text) ? i18n.localize(text) : text;
 }
+
+/** Where D&D 5e and Pathfinder 2e keep the hit points of a character. */
+export const HP_PATH = "system.attributes.hp.value";
+
+/**
+ * The hit points of an actor at a path: the value, the temporary points beside it when the system has them, and the
+ * maximum.
+ * @param {Actor} actor
+ * @param {string} [path]   The path of the current value
+ * @returns {{value: number, temp: number|null, max: number|null}|null}   null when the actor has no such value
+ */
+export function readHp(actor, path=HP_PATH) {
+  const get = p => foundry.utils.getProperty(actor, p);
+  const value = Number(get(path));
+  if ( get(path) === undefined || get(path) === null || !Number.isFinite(value) ) return null;
+  const temp = Number(get(path.replace(/\.value$/, ".temp")));
+  const max = Number(get(path.replace(/\.value$/, ".max")));
+  return {value, temp: Number.isFinite(temp) && get(path.replace(/\.value$/, ".temp")) !== null ? temp : null,
+    max: Number.isFinite(max) && get(path.replace(/\.value$/, ".max")) !== null ? max : null};
+}
+
+/**
+ * Set the hit points of an actor at a path.
+ * @param {Actor} actor
+ * @param {{value: number, temp?: number|null}} state
+ * @param {string} [path]
+ * @returns {Promise<*>}
+ */
+export function writeHp(actor, state, path=HP_PATH) {
+  const update = {[path]: state.value};
+  if ( Number.isFinite(state.temp) ) update[path.replace(/\.value$/, ".temp")] = state.temp;
+  return actor.update(update);
+}
+
+/**
+ * Take damage off the plain hit point value: temporary points first, never below 0.
+ * @param {Actor} actor
+ * @param {number} amount
+ * @param {string} [path]
+ * @returns {Promise<*>}
+ */
+export function plainDamage(actor, amount, path=HP_PATH) {
+  const hp = readHp(actor, path);
+  if ( !hp ) throw new Error(`${actor.name} has no hit points at ${path}`);
+  const fromTemp = Math.min(hp.temp ?? 0, amount);
+  return writeHp(actor, {value: Math.max(0, hp.value - (amount - fromTemp)), temp: hp.temp === null ? null : hp.temp - fromTemp}, path);
+}

@@ -8,8 +8,9 @@
 import {getAdapter, rollGroups, choiceLabel} from "./adapters/index.mjs";
 import {HOOKS, MODULE_ID, esc, fromUuidQuiet, gmIds, t} from "./config.mjs";
 import {debugTrace} from "./debug.mjs";
-import {buildRequest, cardRecipients, judge, normalizeOptions, parseRollId, pickChoice, publicResult,
-  pushRecentRequest, requestFromRecent, summarize} from "./request-model.mjs";
+import {buildRequest, cardRecipients, judge, normalizeOptions, parseRollId, publicResult,
+  pushRecentRequest, requestFromRecent, rollOf, summarize} from "./request-model.mjs";
+import {damageSupported, rollDamage} from "./damage.mjs";
 import {countFeature} from "./usage.mjs";
 
 /** Writes to a card on the active GM's client, one after the other per card. */
@@ -80,6 +81,10 @@ export function playerOwners(actor) {
  */
 export function describe(request) {
   if ( request.type === "formula" ) return request.label || request.formula;
+  if ( request.contest && (request.contest.form !== "dc") ) {
+    return t("SRR.Card.contest", {a: describeRoll({type: request.type, key: request.key, title: request.title}),
+      b: describeRoll({type: request.contest.type, key: request.contest.key, title: request.contest.title})});
+  }
   if ( request.choices?.length ) return request.choices.map(c => describeRoll(c)).join(` ${t("SRR.Request.or")} `);
   return describeRoll({type: request.type, key: request.key, title: request.title});
 }
@@ -169,13 +174,33 @@ export async function createRequest(input={}) {
   const options = normalizeOptions(input);
   const adapter = getAdapter();
   if ( options.advantage !== "normal" && !adapter.advantage ) options.advantage = "normal";
-  const entries = entriesFrom(input.actors);
+  let entries = entriesFrom(input.actors);
+  // The other side of a contest: one character or NPC
+  let opponent = null;
+  if ( options.contest ) {
+    const source = input.contest.actor ?? input.contest.actors?.[0] ?? null;
+    opponent = entriesFrom(source ? [source] : [])[0] ?? null;
+    if ( !opponent ) throw new Error("SRR.Error.contestNoActor");
+    entries = entries.filter(e => e.actorUuid !== opponent.actorUuid);
+    if ( !entries.length ) throw new Error("SRR.Error.noActors");
+  }
   // The characters' own choices count too (a Savage Worlds skill outside the core skills)
-  const groups = rollGroups([...entries.map(e => entryActor(e)).filter(Boolean), ...(input.rollActors ?? [])]);
-  const rolls = options.choices.length ? options.choices : [options];
+  const groups = rollGroups([...[...entries, ...(opponent ? [opponent] : [])].map(e => entryActor(e)).filter(Boolean), ...(input.rollActors ?? [])]);
+  const rolls = options.choices.length ? options.choices : [options, ...(options.contest ? [options.contest] : [])];
   if ( rolls.some(roll => (roll.type !== "formula") && !choiceLabel(roll.type, roll.key, groups)) ) {
     throw new Error(t("SRR.Error.unknownChoice"));
   }
+  // Pathfinder has no opposed rolls: the first side rolls against the DC the other side's check sets
+  let against = null;
+  if ( options.contest?.form === "dc" ) {
+    const modifier = adapter.modifier?.(entryActor(opponent), options.contest.type, options.contest.key);
+    if ( !Number.isFinite(modifier) ) throw new Error("SRR.Error.contestNoDc");
+    options.dc = 10 + modifier;
+    against = {name: opponent.name, title: choiceLabel(options.contest.type, options.contest.key, groups), dc: options.dc};
+    options.contest = null;
+    opponent = null;
+  }
+  if ( options.damage && !damageSupported(adapter) ) throw new Error("SRR.Error.damageSystem");
   options.choices = options.choices.map(c => ({...c, title: choiceLabel(c.type, c.key, groups)}));
   const request = buildRequest(options, entries, {
     id: foundry.utils.randomID(12),
@@ -185,12 +210,19 @@ export async function createRequest(input={}) {
     userId: game.user.id
   });
   request.title = (options.type === "formula") ? "" : choiceLabel(options.type, options.key, groups);
+  if ( request.contest ) {
+    request.contest.title = choiceLabel(request.contest.type, request.contest.key, groups);
+    request.entries.forEach(e => e.side = "a");
+    request.entries.push({...opponent, side: "b"});
+  }
+  if ( against ) request.against = against;
+  if ( options.damage ) request.damage = await rollDamage(options.damage);
   if ( request.type === "passive" ) request.results = passiveResults(request, adapter);
   // Foundry only makes a combat for a GM, so the players need it to be there
   if ( (request.type === "combat") && (request.key === "initiative") && !game.combat && canvas?.scene ) {
     await getDocumentClass("Combat").create({scene: canvas.scene.id, active: true});
   }
-  const players = [...new Set(entries.flatMap(e => playerOwners(entryActor(e)).map(u => u.id)))];
+  const players = [...new Set(request.entries.flatMap(e => playerOwners(entryActor(e)).map(u => u.id)))];
   const message = await ChatMessage.implementation.create({
     content: plainContent(request),
     speaker: {alias: game.user.name, scene: null, actor: null, token: null},
@@ -205,6 +237,9 @@ export async function createRequest(input={}) {
   if ( request.type === "passive" ) countFeature(MODULE_ID, "passive");
   else if ( request.mode === "silent" ) countFeature(MODULE_ID, "silent");
   if ( request.choices.length ) countFeature(MODULE_ID, "choice");
+  if ( request.contest ) countFeature(MODULE_ID, "contest");
+  if ( request.against ) countFeature(MODULE_ID, "contestDc");
+  if ( request.damage ) countFeature(MODULE_ID, "saveDamage");
   const kinds = request.choices.length ? request.choices.map(c => c.type) : [request.type];
   if ( kinds.includes("reaction") ) countFeature(MODULE_ID, "reactionRequest");
   if ( kinds.includes("experience") ) countFeature(MODULE_ID, "experienceRequest");
@@ -214,7 +249,7 @@ export async function createRequest(input={}) {
     return message;
   }
   const {rollEntry} = await import("./rolling.mjs");
-  const atOnce = request.mode === "silent" ? entries : (request.autoRollNpcs ? entries.filter(e => e.npc) : []);
+  const atOnce = request.mode === "silent" ? request.entries : (request.autoRollNpcs ? request.entries.filter(e => e.npc) : []);
   for ( const entry of atOnce ) {
     await rollEntry(message, entry, {fastForward: true}).catch(err => console.error(`${MODULE_ID} |`, err));
   }
@@ -375,7 +410,7 @@ async function recordAnswer(message, answer, {update=false, late=false}={}) {
   if ( !author || !canRoll(entry, author) ) return trace("answer from a user without rights", {user: author?.id});
   let result;
   try {
-    result = getAdapter(request.system).evaluate(message, {...request, ...pickChoice(request, answer.choice)});
+    result = getAdapter(request.system).evaluate(message, {...request, ...rollOf(request, entry, answer.choice)});
   } catch(err) {
     console.error(`${MODULE_ID} | Reading the roll failed`, err);
     result = {total: null, success: null, degree: null};
