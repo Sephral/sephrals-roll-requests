@@ -10,6 +10,7 @@ import {REGION_TIMES, REGION_WHO, addPlanned, markUsed, normalizePlanned, planne
   removePlanned, shouldFire, updatePlanned} from "./planned-model.mjs";
 import {parseRollId, requestFromRecent} from "./request-model.mjs";
 import {createRequest, describeRoll, playerOwners} from "./requests.mjs";
+import {tipUsed} from "./tips.mjs";
 import {countFeature} from "./usage.mjs";
 
 /** The type of the Region behavior (Foundry puts the module id in front of the key of `documentTypes`). */
@@ -195,7 +196,10 @@ export async function sendPlanned(scene, id, {actors, source="window"}={}) {
     ui.notifications.warn(game.i18n.has(key) ? t(key) : key);
     return null;
   }
-  if ( source === "region" ) countFeature(MODULE_ID, "plannedRegion");
+  if ( source === "region" ) {
+    countFeature(MODULE_ID, "plannedRegion");
+    tipUsed(MODULE_ID, "plannedRegion");
+  }
   else {
     countFeature(MODULE_ID, "plannedSent");
     await store(doc, markUsed(planned(doc), id));

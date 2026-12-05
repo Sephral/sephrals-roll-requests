@@ -38,6 +38,14 @@
         "hint": "A player who clicks a request link in a journal rolls the check for their own character. Off: only you can use the links, players see them greyed out."
       }
     },
+    "Tips": {
+      "group": "Pick a group rule: the group passes when half of them, all of them or just one of them succeed.",
+      "silent": "The Silent result mode rolls for everyone you picked in secret. Players get no prompt, the card is yours alone.",
+      "choice": "Ctrl+click several rolls and every player picks which one of them to make.",
+      "preset": "Save the current picks as a template with the bookmark, then reuse it from the quick row.",
+      "region": "Plan a check for the scene, then let a Region send it as soon as a token walks in.",
+      "directory": "Right click an actor in the sidebar and pick Request a roll to open this window for them."
+    },
     "Hud": {
       "button": "Ask for a roll",
       "entry": "Ask for a roll"
@@ -309,7 +317,8 @@
       "contestTie": "Tie",
       "contestScore": "{won} of {count} beat {name}",
       "contestTies": "({count} tied)",
-      "contestStays": "A tie changes nothing, the situation stays as it was."
+      "contestStays": "On a tie, things stay as they were.",
+      "contestTieStays": "Tie: things stay as they were."
     },
     "Outcome": {
       "success": "Success",
@@ -450,6 +459,7 @@
         "plan": "Plan this check dialog",
         "hud": "Token HUD button and directory menu entry",
         "behavior": "Region behavior: run planned check",
+        "tips": "Tips: Did you know?",
         "card": {
           "half": "Card: group check in progress",
           "all": "Card: group check, everyone must pass",
@@ -526,8 +536,8 @@
         "half": "Half on success",
         "none": "None on success"
       },
-      "line": "Damage {formula}: {total} {type}, {rule}",
-      "lineShort": "{type} damage, {rule}",
+      "line": "Damage {formula}: {total} {type}{dice} · {rule}",
+      "lineShort": "Damage: {type} · {rule}",
       "apply": "Apply",
       "applyAll": "Apply to all",
       "applyHint": "Applies the damage through the game system, so resistances count",

@@ -13,6 +13,7 @@ import {createPlanned, deletePlanned, editPlanned, planned, sendPlanned} from ".
 import {PLANNED_AFTER, PLANNED_WHO, plannedText} from "./planned-model.mjs";
 import {createRequest, createSecretRequest, entriesFrom, playerOwners, recentRequests, rememberRequest,
   repeatRequest} from "./requests.mjs";
+import {renderTip, tipUsed} from "./tips.mjs";
 import {countFeature} from "./usage.mjs";
 
 const {ApplicationV2} = foundry.applications.api;
@@ -772,6 +773,7 @@ export class RequestWindow extends ApplicationV2 {
     super._onRender(context, options);
     this.#sync();
     this.#applyFilter();
+    renderTip(this.element.querySelector(".window-content"), MODULE_ID, {app: this});
   }
 
   /**
@@ -1119,7 +1121,10 @@ export class RequestWindow extends ApplicationV2 {
       const preset = this.#presets()[Number(target.dataset.preset)];
       if ( !preset ) return;
       Object.assign(values, preset.values, {rolls: preset.rolls});
-      if ( !this.isSample ) countFeature(MODULE_ID, "preset");
+      if ( !this.isSample ) {
+        countFeature(MODULE_ID, "preset");
+        tipUsed(MODULE_ID, "preset");
+      }
       for ( const name of ["dc", "note", "formula", "label"] ) {
         const field = this.element.querySelector(`input[name="${name}"]`);
         if ( field ) field.value = values[name] ?? "";

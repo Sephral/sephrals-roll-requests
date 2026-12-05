@@ -11,6 +11,7 @@ import {debugTrace} from "./debug.mjs";
 import {buildRequest, cardRecipients, judge, normalizeOptions, parseRollId, publicResult,
   pushRecentRequest, requestFromRecent, rollOf, summarize} from "./request-model.mjs";
 import {damageSupported, rollDamage} from "./damage.mjs";
+import {tipUsed} from "./tips.mjs";
 import {countFeature} from "./usage.mjs";
 
 /** Writes to a card on the active GM's client, one after the other per card. */
@@ -232,11 +233,20 @@ export async function createRequest(input={}) {
   debugTrace.add("requested", {messageId: message?.id, requestId: request.id, type: request.type, key: request.key,
     entries: entries.length, mode: request.mode, dc: request.dc});
   countFeature(MODULE_ID, "request");
-  if ( request.group ) countFeature(MODULE_ID, "groupCheck");
+  if ( request.group ) {
+    countFeature(MODULE_ID, "groupCheck");
+    tipUsed(MODULE_ID, "groupCheck");
+  }
   if ( request.type === "formula" ) countFeature(MODULE_ID, "formula");
   if ( request.type === "passive" ) countFeature(MODULE_ID, "passive");
-  else if ( request.mode === "silent" ) countFeature(MODULE_ID, "silent");
-  if ( request.choices.length ) countFeature(MODULE_ID, "choice");
+  else if ( request.mode === "silent" ) {
+    countFeature(MODULE_ID, "silent");
+    tipUsed(MODULE_ID, "silent");
+  }
+  if ( request.choices.length ) {
+    countFeature(MODULE_ID, "choice");
+    tipUsed(MODULE_ID, "choice");
+  }
   if ( request.contest ) countFeature(MODULE_ID, "contest");
   if ( request.against ) countFeature(MODULE_ID, "contestDc");
   if ( request.damage ) countFeature(MODULE_ID, "saveDamage");

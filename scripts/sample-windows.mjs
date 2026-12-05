@@ -10,6 +10,7 @@ import {RequestWindow, pickerHtml, plannedFormHtml, wirePicker} from "./request-
 import {parseRollId} from "./request-model.mjs";
 import {describeRoll} from "./requests.mjs";
 import {PARTY, sampleCards, sampleLists, samplePrompts} from "./sample-data.mjs";
+import {tipListHtml} from "./tips.mjs";
 import {blockedForm, closeSample, markSample, openSampleChat, openSampleHtml, sampleActions, sampleCast, sampleId} from "./samples.mjs";
 
 /** Actions of the request window that only look: pick a roll, a tab, a DC, an option, tick who rolls. */
@@ -191,6 +192,16 @@ async function openBehavior() {
   }});
 }
 
+/** The tips "Did you know?" of the request window, all in a list. */
+async function openTips() {
+  return openSampleHtml({moduleId: MODULE_ID, id: "tips", title: say("entry.tips"), width: 520, body: () => {
+    const element = document.createElement("div");
+    element.className = "srr-body";
+    element.innerHTML = tipListHtml(MODULE_ID);
+    return element;
+  }});
+}
+
 /* -------------------------------------------- */
 /*  The list                                    */
 /* -------------------------------------------- */
@@ -219,7 +230,8 @@ export function sampleWindows() {
       build: () => plannedFormHtml({text: `${describeRoll({type: "save", key: "dex", title: say("roll.dexterity")})}, ${t("SRR.Card.dc", {dc: 14})}`,
         label: say("note.plannedBridge"), who: "party", after: "done", full: true, values: {dc: 14, showDc: true, mode: "public", group: "half"}})})),
     entry("hud", "dialog", say("entry.hud"), openHud),
-    entry("behavior", "dialog", say("entry.behavior"), openBehavior)
+    entry("behavior", "dialog", say("entry.behavior"), openBehavior),
+    entry("tips", "dialog", say("entry.tips"), openTips)
   ];
 }
 

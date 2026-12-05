@@ -1,5 +1,6 @@
 import {MODULE_ID, t} from "./config.mjs";
 import {openRequestWindow} from "./request-app.mjs";
+import {tipUsed} from "./tips.mjs";
 import {countFeature} from "./usage.mjs";
 
 /**
@@ -63,6 +64,7 @@ export function onActorContextOptions(app, entries) {
     const actor = actorOf(li);
     if ( !actor ) return;
     countFeature(MODULE_ID, "requestFromDirectory");
+    tipUsed(MODULE_ID, "requestFromDirectory");
     openRequestWindow({actors: [actor]});
   };
   // Both key sets: Foundry 13 only reads the old names, Foundry 14 warns on them until it drops them in 16

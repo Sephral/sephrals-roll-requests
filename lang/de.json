@@ -38,6 +38,14 @@
         "hint": "Wer als Spieler in einem Journal auf einen Anfrage-Link klickt, würfelt die Probe für den eigenen Charakter. Aus: Nur du kannst die Links benutzen, die Spieler sehen sie ausgegraut."
       }
     },
+    "Tips": {
+      "group": "Wähle eine Gruppenregel: Die Gruppe schafft es, wenn die Hälfte, alle oder einer von ihnen es schafft.",
+      "silent": "Der Modus „Still“ würfelt für alle Gewählten im Verborgenen. Die Spieler bekommen nichts, die Karte gehört nur dir.",
+      "choice": "Strg+Klick auf mehrere Würfe, dann sucht sich jeder Spieler einen davon aus.",
+      "preset": "Speichere die Auswahl mit dem Lesezeichen als Vorlage, dann findest du sie in der Schnellleiste.",
+      "region": "Plane eine Probe für die Szene, dann schickt eine Region sie, sobald ein Token hineinläuft.",
+      "directory": "Rechtsklick auf einen Akteur in der Seitenleiste, dann „Wurf anfordern“: Das Fenster öffnet sich für ihn."
+    },
     "Hud": {
       "button": "Wurf anfordern",
       "entry": "Wurf anfordern"
@@ -212,7 +220,7 @@
       "disadvantage": "Nachteil",
       "fortune": "Glück",
       "misfortune": "Pech",
-      "public": "Öffentlich",
+      "public": "Offen",
       "gm": "SL",
       "blind": "Verdeckt",
       "silent": "Still",
@@ -309,7 +317,8 @@
       "contestTie": "Gleichstand",
       "contestScore": "{won} von {count} schlagen {name}",
       "contestTies": "({count} gleichauf)",
-      "contestStays": "Ein Gleichstand ändert nichts, es bleibt, wie es war."
+      "contestStays": "Bei Gleichstand bleibt alles, wie es war.",
+      "contestTieStays": "Gleichstand: Es bleibt alles, wie es war."
     },
     "Outcome": {
       "success": "Erfolg",
@@ -450,6 +459,7 @@
         "plan": "Dialog Probe planen",
         "hud": "Token-HUD-Knopf und Menüeintrag im Verzeichnis",
         "behavior": "Regionsverhalten: geplante Probe ausführen",
+        "tips": "Tipps: Wusstest du?",
         "card": {
           "half": "Karte: Gruppenprobe läuft",
           "all": "Karte: Gruppenprobe, alle müssen bestehen",
@@ -526,10 +536,10 @@
         "half": "Bei Erfolg die Hälfte",
         "none": "Bei Erfolg keiner"
       },
-      "line": "Schaden {formula}: {total} {type}, {rule}",
-      "lineShort": "{type}schaden, {rule}",
+      "line": "Schaden {formula}: {total} {type}{dice} · {rule}",
+      "lineShort": "Schaden: {type} · {rule}",
       "apply": "Anwenden",
-      "applyAll": "Allen anwenden",
+      "applyAll": "Bei allen anwenden",
       "applyHint": "Wendet den Schaden über das Spielsystem an, Resistenzen zählen also mit",
       "undo": "Rückgängig",
       "undoHint": "Gibt die Trefferpunkte zurück",

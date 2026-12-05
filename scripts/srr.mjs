@@ -5,6 +5,7 @@ import {onRenderBehaviorConfig, planned, createPlanned, editPlanned, deletePlann
 import {onActorContextOptions, onRenderTokenHUD} from "./entry-points.mjs";
 import {saveDebugFile} from "./debug-file.mjs";
 import {registerHubModule} from "./hub.mjs";
+import {registerTips} from "./tips.mjs";
 import {registerEnricher, registerLinkClicks} from "./links.mjs";
 import {applyDamage, undoDamage} from "./damage.mjs";
 import {buildLink, parseLink} from "./link-model.mjs";
@@ -26,6 +27,15 @@ const TOOL = "srrRequest";
 
 Hooks.once("init", () => {
   registerHubModule({moduleId: MODULE_ID, tested: TESTED_VERSIONS});
+  // "Did you know?" tips in the request window, for features that are easy to miss (the GM only)
+  registerTips(MODULE_ID, [
+    {key: "groupCheck", text: "SRR.Tips.group", player: false, highlight: ".srr-option:has([data-option='group'])"},
+    {key: "silent", text: "SRR.Tips.silent", player: false, highlight: "[data-action='srrOption'][data-option='mode'][data-value='silent']"},
+    {key: "choice", text: "SRR.Tips.choice", player: false, highlight: ".srr-rq-hint"},
+    {key: "preset", text: "SRR.Tips.preset", player: false, highlight: ".srr-preset-save"},
+    {key: "plannedRegion", text: "SRR.Tips.region", player: false, highlight: ".srr-planned-save"},
+    {key: "requestFromDirectory", text: "SRR.Tips.directory", player: false}
+  ]);
   registerEnricher();
   registerSettings({
     language: value => changeLanguage(value, redraw),

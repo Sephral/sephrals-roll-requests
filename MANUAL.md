@@ -174,8 +174,13 @@ Both can be changed in Foundry's *Configure Controls*.
 | Your rolls skip the dialog | GM | GM rolls from the card skip the system's roll dialog |
 | Button in the token controls | GM | Shows the d20 in the token controls |
 | Players may roll from journal links | GM (world) | On by default. A player who clicks a request link rolls for their own character. Off: the links stay greyed out for players |
+| Show tips | everyone (this browser) | The line “Did you know?” at the top of the request window, see *Tips* |
 | Run self test | GM | Checks what the module needs from Foundry and the system and reports in the chat |
 | Save debug file | GM | See below |
+
+## Tips
+
+The top of the request window shows one short tip about a feature you have not used yet in this world (group rules, the Silent mode, a choice of rolls, templates, planned checks in a Region, the menu entry in the actor directory). *Show me* points at the control, the arrow shows the next tip, the cross hides this tip for good, and *No tips* switches the line off. The client setting *Show tips* brings it back. Which tips you have used or hidden is kept in this browser only, nothing is sent. The sample window *Tips* lists all of them.
 
 ## Usage statistics
 

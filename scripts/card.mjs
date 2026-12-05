@@ -180,7 +180,7 @@ function damageLine(request, isGM) {
   if ( !isGM ) return `<p class="srr-card-dmg">${esc(t("SRR.Damage.lineShort", {type: type || t("SRR.Damage.noType"), rule}))}</p>`;
   const dice = damage.dice ? ` (${damage.dice})` : "";
   return `<p class="srr-card-dmg"><i class="fa-solid fa-burst" inert></i> ${esc(t("SRR.Damage.line", {formula: damage.formula || "",
-    total: damage.total, type: type || t("SRR.Damage.noType"), rule}))}${esc(dice)}</p>`;
+    total: damage.total, type: type || t("SRR.Damage.noType"), dice, rule}))}</p>`;
 }
 
 /**
@@ -197,14 +197,14 @@ function contestFoot(request, outcome) {
   if ( count === 1 ) {
     const pair = outcome.pairs[0];
     const mine = request.entries.find(e => e.id === pair.entryId)?.name ?? "";
-    text = pair.winner === "a" ? t("SRR.Card.contestWins", {name: mine}) : pair.winner === "b" ? t("SRR.Card.contestWins", {name})
-      : t("SRR.Card.contestTie");
+    if ( pair.winner === "a" ) return t("SRR.Card.contestWins", {name: mine});
+    if ( pair.winner === "b" ) return t("SRR.Card.contestWins", {name});
+    return t(adapter.tieStays ? "SRR.Card.contestTieStays" : "SRR.Card.contestTie");
   }
-  else {
-    text = t("SRR.Card.contestScore", {won: outcome.a, count, name});
-    if ( outcome.tie ) text += ` ${t("SRR.Card.contestTies", {count: outcome.tie})}`;
-  }
-  if ( outcome.tie && adapter.tieStays ) text += ` ${t("SRR.Card.contestStays")}`;
+  text = t("SRR.Card.contestScore", {won: outcome.a, count, name});
+  if ( outcome.tie ) text += ` ${t("SRR.Card.contestTies", {count: outcome.tie})}`;
+  // The rule for ties is a sentence of its own after the score
+  if ( outcome.tie && adapter.tieStays ) text += `. ${t("SRR.Card.contestStays")}`;
   return text;
 }
 
