@@ -13,7 +13,7 @@
  * visibility and a DC that is shown, never a secret DC or the damage.
  */
 
-import {getAdapter, choiceLabel} from "./adapters/index.mjs";
+import {choiceLabel, dcValue, getAdapter} from "./adapters/index.mjs";
 import {MODULE_ID, esc, fromUuidQuiet, setting, t} from "./config.mjs";
 import {damageSupported} from "./damage.mjs";
 import {LINK_PATTERN, parseLink, requestInput} from "./link-model.mjs";
@@ -108,7 +108,7 @@ function autoLabel(spec, isGM) {
   let text = spec.rolls.map(roll).join(` ${t("SRR.Request.or")} `);
   if ( spec.contest ) text = t("SRR.Card.contest", {a: text, b: roll(spec.contest)});
   const dcName = getAdapter().dcName ?? "dc";
-  if ( (spec.dc !== null) && (spec.showDc || isGM) ) text += `, ${t(`SRR.Card.${dcName}`, {dc: spec.dc})}`;
+  if ( (spec.dc !== null) && (spec.showDc || isGM) ) text += `, ${t(`SRR.Card.${dcName}`, {dc: dcValue(spec.dc)})}`;
   if ( isGM && spec.damage ) text += `, ${spec.damage.formula}${spec.damage.type ? ` ${spec.damage.type}` : ""}`;
   return text;
 }

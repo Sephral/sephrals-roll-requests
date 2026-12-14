@@ -134,7 +134,8 @@
 }
 
 /* A Daggerheart result is wide: the name keeps its room and the result moves below it when the card is narrow */
-.srr-entry:has(.srr-duality) .srr-entry-name {
+.srr-entry:has(.srr-duality) .srr-entry-name,
+.srr-entry:has(.srr-unit) .srr-entry-name {
   flex: 1 1 6.5rem;
 }
 
@@ -473,7 +474,7 @@
 .srr-rollgroup {
   flex: none;
   display: grid;
-  grid-template-columns: 74px minmax(0, 1fr);
+  grid-template-columns: var(--srr-head, 74px) minmax(0, 1fr);
   gap: 4px;
   align-items: start;
 }
@@ -1349,4 +1350,25 @@ button.srr-link:disabled {
 /* The tip "Did you know?" above the request window: a little air at the sides */
 .srr-request .window-content > .sephral-tip {
   margin: 8px 10px 0;
+}
+
+/* The unit of a total (TaP* of a talent check) stays with its number */
+.srr-outcome .srr-unit {
+  margin-left: -0.15rem;
+  white-space: nowrap;
+}
+
+/* The button to add a player takes the whole row, so a long label stays on one line */
+.srr-rq .srr-drop {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+}
+
+/* Results with a unit and words are wide: the name keeps its room and the result moves below it on a narrow card */
+.srr-card[data-srr-scheme="dsa"] .srr-entry-name {
+  flex: 1 1 calc(100% - 2.3rem);
+}
+
+.srr-card[data-srr-scheme="dsa"] .srr-entry-result {
+  margin-left: 2.2rem;
 }

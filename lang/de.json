@@ -136,12 +136,14 @@
       "secret": {
         "dc": "Geheimer SG",
         "tn": "Geheimer MW",
-        "difficulty": "Geheime Schwierigkeit"
+        "difficulty": "Geheime Schwierigkeit",
+        "mod": "Geheime Erschwernis"
       },
       "secretValue": {
         "dc": "geheimer SG {dc}",
         "tn": "geheimer MW {dc}",
-        "difficulty": "geheime Schwierigkeit {dc}"
+        "difficulty": "geheime Schwierigkeit {dc}",
+        "mod": "geheime Erschwernis {dc}"
       },
       "advantage": "Wurf",
       "mode": "Ergebnis",
@@ -179,7 +181,8 @@
       "recent": "Zuletzt gesendet",
       "repeatNoActors": "Keiner der Charaktere dieser Anfrage existiert noch.",
       "recentRemove": "Diese Anfrage vergessen",
-      "difficulty": "Schwierigkeit"
+      "difficulty": "Schwierigkeit",
+      "mod": "Erschwernis"
     },
     "Section": {
       "save": "Rettung",
@@ -318,14 +321,22 @@
       "contestScore": "{won} von {count} schlagen {name}",
       "contestTies": "({count} gleichauf)",
       "contestStays": "Bei Gleichstand bleibt alles, wie es war.",
-      "contestTieStays": "Gleichstand: Es bleibt alles, wie es war."
+      "contestTieStays": "Gleichstand: Es bleibt alles, wie es war.",
+      "mod": "Erschwernis {dc}",
+      "modHidden": "Geheime Erschwernis"
     },
     "Outcome": {
       "success": "Erfolg",
       "failure": "Fehlschlag",
       "criticalSuccess": "Kritischer Erfolg",
       "criticalFailure": "Kritischer Fehlschlag",
-      "raises": "Steigerung ×{count}"
+      "raises": "Steigerung ×{count}",
+      "dsa": {
+        "success": "Erfolg",
+        "failure": "Misserfolg",
+        "criticalSuccess": "Glückstreffer",
+        "criticalFailure": "Patzer"
+      }
     },
     "Prompt": {
       "title": "Dein Wurf",
@@ -567,6 +578,14 @@
       "errorNoRoll": "Dieser Link nennt keinen Wurf. Schreib ihn wie skill:ste.",
       "errorContest": "Eine Vergleichsprobe braucht einen Wurf, dann vs und den anderen Wurf.",
       "errorDamage": "Schaden braucht einen Rettungswurf, einen SG und keine Vergleichsprobe."
+    },
+    "Unit": {
+      "tap": "TaP*"
+    },
+    "DSA": {
+      "skill": "Talente",
+      "attribute": "Eigenschaften",
+      "combat": "Kampf"
     }
   }
 }

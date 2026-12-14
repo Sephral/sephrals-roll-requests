@@ -136,12 +136,14 @@
       "secret": {
         "dc": "Secret DC",
         "tn": "Secret TN",
-        "difficulty": "Secret difficulty"
+        "difficulty": "Secret difficulty",
+        "mod": "Secret modifier"
       },
       "secretValue": {
         "dc": "secret DC {dc}",
         "tn": "secret TN {dc}",
-        "difficulty": "secret difficulty {dc}"
+        "difficulty": "secret difficulty {dc}",
+        "mod": "secret modifier {dc}"
       },
       "advantage": "Roll",
       "mode": "Results",
@@ -179,7 +181,8 @@
       "recent": "Sent lately",
       "repeatNoActors": "None of the characters of that request exist any more.",
       "recentRemove": "Forget this request",
-      "difficulty": "Difficulty"
+      "difficulty": "Difficulty",
+      "mod": "Modifier"
     },
     "Section": {
       "save": "Save",
@@ -318,14 +321,22 @@
       "contestScore": "{won} of {count} beat {name}",
       "contestTies": "({count} tied)",
       "contestStays": "On a tie, things stay as they were.",
-      "contestTieStays": "Tie: things stay as they were."
+      "contestTieStays": "Tie: things stay as they were.",
+      "mod": "Modifier {dc}",
+      "modHidden": "Secret modifier"
     },
     "Outcome": {
       "success": "Success",
       "failure": "Failure",
       "criticalSuccess": "Critical success",
       "criticalFailure": "Critical failure",
-      "raises": "Raise ×{count}"
+      "raises": "Raise ×{count}",
+      "dsa": {
+        "success": "Success",
+        "failure": "Failure",
+        "criticalSuccess": "Lucky strike",
+        "criticalFailure": "Fumble"
+      }
     },
     "Prompt": {
       "title": "Your roll",
@@ -567,6 +578,14 @@
       "errorNoRoll": "This link names no roll. Write it like skill:ste.",
       "errorContest": "A contest needs one roll, then vs and the other roll.",
       "errorDamage": "Damage needs a save, a DC and no contest."
+    },
+    "Unit": {
+      "tap": "TaP*"
+    },
+    "DSA": {
+      "skill": "Talents",
+      "attribute": "Attributes",
+      "combat": "Combat"
     }
   }
 }

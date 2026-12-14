@@ -13,7 +13,7 @@ import {renderCard} from "./card.mjs";
 import {applyModuleLanguage} from "./language.mjs";
 import {openPrompt, refreshPrompt} from "./prompt-app.mjs";
 import {openRequestWindow} from "./request-app.mjs";
-import {publicResult} from "./request-model.mjs";
+import {publicResult, setDcMin} from "./request-model.mjs";
 import {createRequest, createSecretRequest, onCreateChatMessage, onUpdateAnswer, onUpdateChatMessage, openCards, rememberCard, requestOf,
   recentRequests, repeatRequest, resetEntry, scheduleCatchUp} from "./requests.mjs";
 import {onDeleteChatMessage, onPreCreateChatMessage, rollEntry, rollRemaining} from "./rolling.mjs";
@@ -27,6 +27,7 @@ const TOOL = "srrRequest";
 
 Hooks.once("init", () => {
   registerHubModule({moduleId: MODULE_ID, tested: TESTED_VERSIONS});
+  setDcMin(getAdapter().dcMin ?? 0);
   // "Did you know?" tips in the request window, for features that are easy to miss (the GM only)
   registerTips(MODULE_ID, [
     {key: "groupCheck", text: "SRR.Tips.group", player: false, highlight: ".srr-option:has([data-option='group'])"},

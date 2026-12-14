@@ -4,7 +4,7 @@
  * selected on the canvas, otherwise from the characters of the scene.
  */
 
-import {getAdapter, rollGroups} from "./adapters/index.mjs";
+import {dcValue, getAdapter, rollGroups} from "./adapters/index.mjs";
 import {MODULE_ID, addSettingsGear, esc, fromUuidQuiet, isShown, setting, t} from "./config.mjs";
 import {ADVANTAGE, CHOOSABLE, DAMAGE_RULES, GROUP_RULES, MODES, parseRollId, recentRecord, rollId} from "./request-model.mjs";
 import {damageSupported, damageTypes} from "./damage.mjs";
@@ -67,6 +67,25 @@ export class RequestWindow extends ApplicationV2 {
   constructor(defaults={}, options={}) {
     super(options);
     this.defaults = defaults;
+  }
+
+  /**
+   * Extra width of the heading column some systems need for their group titles.
+   * @param {object[]} [groups]
+   * @returns {number}
+   */
+  static headExtra(groups=rollGroups()) {
+    return Math.max(0, ...groups.map(g => g.headWidth ?? 74)) - 74;
+  }
+
+  /**
+   * The style of the roll list when the heading column is wider than usual.
+   * @param {object[]} groups
+   * @returns {string}
+   */
+  #headStyle(groups) {
+    const extra = RequestWindow.headExtra(groups);
+    return extra ? ` style="--srr-head: ${74 + extra}px"` : "";
   }
 
   /**
@@ -417,7 +436,7 @@ export class RequestWindow extends ApplicationV2 {
    * @returns {string}
    */
   #groupHtml(group) {
-    const head = `<h3>${iconHtml(group.icon)}<span>${esc(t(`SRR.Section.${group.type}`))}</span></h3>`;
+    const head = `<h3>${iconHtml(group.icon)}<span>${esc(group.title ?? t(`SRR.Section.${group.type}`))}</span></h3>`;
     if ( group.type === "formula" ) {
       const values = this.#values;
       return `<section class="srr-rollgroup" data-group="formula" data-search="${esc(searchText(t("SRR.Section.formula"), t("SRR.Type.formula")))}">${head}
@@ -687,7 +706,7 @@ export class RequestWindow extends ApplicationV2 {
       <div class="srr-rq-recent${this.#recentList().length ? "" : " is-hidden"}">${this.#recentHtml()}</div>
       <div class="srr-rq-planned${this.#plannedList().length ? "" : " is-hidden"}">${this.#plannedHtml()}</div>
       <div class="srr-rq-panes">
-        <div class="srr-rq-rolls">
+        <div class="srr-rq-rolls"${this.#headStyle(groups)}>
           ${order.map(g => this.#groupHtml(g)).join("")}
           <p class="srr-empty srr-nothing is-hidden">${esc(t("SRR.Request.noRoll"))}</p>
         </div>
@@ -698,7 +717,7 @@ export class RequestWindow extends ApplicationV2 {
           <div>
             <div class="srr-dc">
               <label for="srr-dc-input">${esc(t(`SRR.Request.${dcName}`))}</label>
-              <input id="srr-dc-input" type="number" name="dc" min="0" max="999" step="1" value="${esc(values.dc)}" placeholder="${esc(adapter.defaultDc ?? t("SRR.Request.noDc"))}">
+              <input id="srr-dc-input" type="number" name="dc" min="${adapter.dcMin ?? 0}" max="999" step="1" value="${esc(values.dc)}" placeholder="${esc(adapter.defaultDc ?? t("SRR.Request.noDc"))}">
               <button type="button" class="srr-dc-shown" data-action="srrDcShown" aria-pressed="${values.showDc}"></button>
             </div>
             <div class="srr-dc-chips" style="--srr-cols: ${(adapter.dcChips ?? DC_CHIPS).length}">${chips}</div>
@@ -942,7 +961,7 @@ export class RequestWindow extends ApplicationV2 {
     }
     if ( form.dc === "" || form.dc === null ) return text;
     const dcName = getAdapter().dcName ?? "dc";
-    return `${text}, ${form.showDc ? t(`SRR.Card.${dcName}`, {dc: form.dc}) : t(`SRR.Request.secretValue.${dcName}`, {dc: form.dc})}`;
+    return `${text}, ${form.showDc ? t(`SRR.Card.${dcName}`, {dc: dcValue(form.dc)}) : t(`SRR.Request.secretValue.${dcName}`, {dc: dcValue(form.dc)})}`;
   }
 
   /**
@@ -1588,7 +1607,7 @@ export function openRequestWindow(defaults={}) {
     return open;
   }
   open?.close();
-  const app = new RequestWindow(defaults);
+  const app = new RequestWindow(defaults, {position: {width: 760 + RequestWindow.headExtra()}});
   app.render({force: true});
   return app;
 }

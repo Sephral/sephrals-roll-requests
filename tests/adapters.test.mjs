@@ -22,7 +22,7 @@ test("the adapter follows the system, others get formulas", () => {
   assert.equal(getAdapter("daggerheart"), daggerheart);
   assert.equal(getAdapter("tormenta20"), tormenta20);
   assert.equal(getAdapter("coc7"), generic);
-  assert.deepEqual(Object.keys(ADAPTERS).sort(), ["crucible", "daggerheart", "dnd5e", "pf2e", "sf2e", "swade", "tormenta20"]);
+  assert.deepEqual(Object.keys(ADAPTERS).sort(), ["crucible", "daggerheart", "dnd5e", "dsa-41", "pf2e", "sf2e", "swade", "tormenta20"]);
   assert.equal(getAdapter("sf2e"), pf2e);
 });
 
@@ -478,4 +478,232 @@ test("Tormenta20: the card of an item is no answer to a request, the card of a t
   assert.equal(tormenta20.matches(message([], {tormenta20: {itemData: {rolls: []}}}), request), false);
   assert.equal(tormenta20.matches(message([], {tormenta20: {rollTotal: 12}}), request), null);
   assert.equal(tormenta20.matches(message([]), {type: "formula"}), null);
+});
+
+/* -------------------------------------------- */
+/*  The Dark Eye 4.1                            */
+/* -------------------------------------------- */
+
+test("dsa-41: a talent check is judged from its dice and total", async () => {
+  const {judgeTalent} = await import("../scripts/adapters/dsa41.mjs");
+  assert.deepEqual(judgeTalent([8, 5, 4], 7), {total: 7, success: true, degree: "success", unit: "tap"});
+  assert.deepEqual(judgeTalent([8, 5, 4], 0), {total: 1, success: true, degree: "success", unit: "tap"});
+  assert.deepEqual(judgeTalent([18, 5, 4], -3), {total: -3, success: false, degree: "failure", unit: "tap"});
+  assert.equal(judgeTalent([1, 1, 15], -4).degree, "criticalSuccess");
+  assert.equal(judgeTalent([1, 1, 15], -4).total, 1);
+  assert.deepEqual(judgeTalent([20, 20, 3], 6), {total: 0, success: false, degree: "criticalFailure", unit: "tap"});
+});
+
+test("dsa-41: a d20 against a value, with and without confirmation", async () => {
+  const {judgeLine, flavorTarget} = await import("../scripts/adapters/dsa41.mjs");
+  assert.deepEqual(judgeLine(10, null, 12, 14, false), {success: true, degree: "success"});
+  assert.deepEqual(judgeLine(10, null, 15, 14, false), {success: false, degree: "failure"});
+  assert.deepEqual(judgeLine(10, null, 12, null, false), {success: null, degree: null});
+  assert.deepEqual(judgeLine(1, 5, 4, 14, true), {success: true, degree: "criticalSuccess"});
+  assert.deepEqual(judgeLine(1, 19, 4, 14, true), {success: true, degree: "success"});
+  assert.deepEqual(judgeLine(20, 19, 23, 14, true), {success: false, degree: "criticalFailure"});
+  assert.deepEqual(judgeLine(20, 2, 23, 14, true), {success: false, degree: "failure"});
+  assert.equal(judgeLine(20, null, 20, 14, false).degree, "criticalFailure");
+  assert.equal(flavorTarget("Attacke (28) Erfolg"), 28);
+  assert.equal(flavorTarget("Ziel: Wolf (1)<br>Biss (Parade) (7) Misserfolg"), 7);
+  assert.equal(flavorTarget("Mut (18 + 2 = 20) Erfolg"), 20);
+  assert.equal(flavorTarget("Mut Erfolg"), null);
+});
+
+test("dsa-41: the dialog's modifiers, the groups and the signed modifier", async () => {
+  const {dsa41, dsa41Groups, dsa41Modifiers} = await import("../scripts/adapters/dsa41.mjs");
+  const mods = dsa41Modifiers(3, new Map([["lowVitality", {name: "lowVitality", mod: 3}]]));
+  assert.deepEqual([...mods.keys()], ["custom", "lowVitality"]);
+  assert.equal(mods.get("custom").mod, 3);
+  const actor = {items: [{type: "talent", name: "Sinnenschärfe", system: {sid: "talent-sinnenschaerfe"}}, {type: "spell", name: "X", system: {sid: "s"}}]};
+  const groups = dsa41Groups([actor, actor]);
+  assert.deepEqual(groups.map(g => g.type), ["skill", "attribute", "combat"]);
+  assert.deepEqual(groups[0].options, [{key: "talent-sinnenschaerfe", label: "Sinnenschärfe"}]);
+  assert.equal(groups[1].options.length, 8);
+  assert.equal(groups[2].options.length, 4);
+  assert.equal(dsa41.dcSigned, true);
+});
+
+test("dsa-41: a message answers the request of its kind", async () => {
+  const {dsa41} = await import("../scripts/adapters/dsa41.mjs");
+  const die = result => ({faces: 20, results: [{result}]});
+  const triple = {total: 5, data: {is3d20Roll: true}, dice: [die(3), die(4), die(5)]};
+  const single = {total: 9, data: {}, dice: [die(9)], };
+  assert.equal(dsa41.matches({rolls: [triple]}, {type: "skill"}), true);
+  assert.equal(dsa41.matches({rolls: [triple]}, {type: "attribute"}), false);
+  assert.equal(dsa41.matches({rolls: [single]}, {type: "combat"}), true);
+  assert.equal(dsa41.matches({rolls: [{...single, data: {isDamageRoll: true}}]}, {type: "combat"}), false);
+  assert.equal(dsa41.matches({rolls: []}, {type: "skill"}), false);
+  assert.deepEqual(dsa41.evaluate({rolls: [triple]}, {type: "skill"}), {natural: null, total: 5, success: true, degree: "success", unit: "tap"});
+  const out = dsa41.evaluate({rolls: [single], flavor: "Attacke (12) Misserfolg"}, {type: "combat"});
+  assert.equal(out.success, true);
+  assert.equal(out.total, 9);
+});
+
+test("dsa-41: with the system's roll API a GM roll runs at once, a talent with the request's modifier", async () => {
+  const {dsa41} = await import("../scripts/adapters/dsa41.mjs");
+  const calls = [];
+  globalThis.game = {dsa41: {
+    character: () => ({attackModifiers: () => new Map([["lowVitality", {name: "lowVitality", mod: 3}]])}),
+    rollSkill: async (actor, sid, options) => { calls.push(["skill", sid, options]); return {success: true}; },
+    rollAttribute: async (actor, key, options) => { calls.push(["attribute", key, options]); return {}; },
+    rollCombat: async (actor, kind, options) => { calls.push(["combat", kind, options]); return {}; }
+  }};
+  try {
+    const actor = {name: "Sephral", items: [{type: "talent", system: {sid: "talent-sinnenschaerfe"}}]};
+    assert.equal(await dsa41.roll(actor, {type: "skill", key: "talent-sinnenschaerfe", dc: 3}, {fastForward: true}), true);
+    assert.equal(calls[0][2].dialog, false);
+    assert.equal(calls[0][2].modifiers.get("custom").mod, 3);
+    await dsa41.roll(actor, {type: "attribute", key: "courage", dc: -2}, {fastForward: true});
+    assert.deepEqual(calls[1], ["attribute", "courage", {dialog: false, mod: -2}]);
+    await dsa41.roll(actor, {type: "combat", key: "rangedAttack", dc: 0}, {fastForward: true});
+    assert.equal(calls[2][1], "ranged");
+    await dsa41.roll(actor, {type: "combat", key: "attack", dc: 1}, {fastForward: true});
+    assert.deepEqual([...calls[3][2].modifiers.keys()], ["custom", "lowVitality"]);
+    await assert.rejects(dsa41.roll(actor, {type: "skill", key: "talent-nope"}, {fastForward: true}), /has no/);
+    // A player without a document (no dialog to open here) rolls at once
+    calls.length = 0;
+    assert.equal(await dsa41.roll(actor, {type: "attribute", key: "courage", dc: 0}, {}), true);
+    assert.equal(calls.at(-1)[2].dialog, false);
+  } finally {
+    delete globalThis.game;
+  }
+});
+
+test("dsa-41: without the roll API the actor's own methods roll and the speaker is set", async () => {
+  const {dsa41} = await import("../scripts/adapters/dsa41.mjs");
+  const calls = [];
+  const spoken = [];
+  globalThis.game = {ruleset: {execute: () => { throw new Error("not borrowed in this test"); }}};
+  globalThis.ChatMessage = {getSpeaker: options => ({actor: options?.actor?.name ?? "default"})};
+  globalThis.foundry = {utils: {deepClone: value => JSON.parse(JSON.stringify(value))}};
+  try {
+    const actor = {name: "Sephral", items: [{id: "t1", type: "talent", system: {sid: "talent-sinnenschaerfe"}}],
+      rollSkill: (id, options) => { calls.push(["skill", id, options]); spoken.push(ChatMessage.getSpeaker()); },
+      rollCombatAction: () => { throw new Error("srr-borrow-not-reached"); }};
+    const done = await dsa41.roll(actor, {type: "skill", key: "talent-sinnenschaerfe", dc: 2}, {});
+    assert.equal(done, true);
+    assert.equal(calls[0][1], "t1");
+    assert.equal(calls[0][2].modifiers.get("custom").mod, 2);
+    assert.deepEqual(spoken[0], {actor: "Sephral"});
+    // The wrap is gone afterwards
+    assert.equal(ChatMessage.getSpeaker().actor, "default");
+  } finally {
+    delete globalThis.game;
+    delete globalThis.ChatMessage;
+    delete globalThis.foundry;
+  }
+});
+
+test("dsa-41: the system's event decides success and critical, the flavor is the fallback", async () => {
+  const {dsa41, fromEvent, eventOfMessage} = await import("../scripts/adapters/dsa41.mjs");
+  const die = result => ({faces: 20, results: [{result}]});
+  const line = (event, flavor="Attacke (5) Erfolg") => ({flavor, rolls: [{total: 9, data: {event}, dice: [die(9)]}]});
+  // The event says failure although the flavor number would pass: the event wins
+  const out = dsa41.evaluate(line({kind: "attack", success: false, critical: true, targetValue: 5}), {type: "combat"});
+  assert.deepEqual([out.success, out.degree, out.total], [false, "criticalFailure", 9]);
+  assert.equal(dsa41.evaluate(line({kind: "parry", success: true, critical: true}), {type: "combat"}).degree, "criticalSuccess");
+  assert.equal(dsa41.evaluate(line({kind: "attribute", success: true}), {type: "attribute"}).degree, "success");
+  // 3W20: the points left, at least 1 on a success and at most 0 on a failure
+  const triple = event => ({rolls: [{total: -4, data: {is3d20Roll: true, event}, dice: [die(3), die(4), die(5)]}]});
+  assert.deepEqual(dsa41.evaluate(triple({kind: "talent", success: false}), {type: "skill"}),
+    {natural: null, total: -4, success: false, degree: "failure", unit: "tap"});
+  assert.equal(fromEvent({success: true}, 0, "tap").total, 1);
+  assert.equal(eventOfMessage({rolls: [], flags: {"dsa-41": {event: {kind: "damageTaken"}}}}).kind, "damageTaken");
+  // No event (the original system): the flavor number and the dice
+  const old = dsa41.evaluate({flavor: "Attacke (12) Misserfolg", rolls: [{total: 9, data: {}, dice: [die(9)]}]}, {type: "combat"});
+  assert.equal(old.success, true);
+});
+
+/**
+ * A fake of the system's roll dialog in the page: a Modifikator field and a total that follows it.
+ * @param {string} start   What the field holds when the dialog opens
+ * @returns {{app: object, input: object, writes: string[], closed: boolean[]}}
+ */
+function fakeDialog(start) {
+  const writes = [];
+  const closed = [];
+  const total = {textContent: `Gesamtmodifikator: ${start}`};
+  const input = {
+    _v: start,
+    get value() { return this._v; },
+    set value(v) { writes.push(v); this._v = v; },
+    dispatchEvent() { total.textContent = `Gesamtmodifikator: ${this._v}`; }
+  };
+  const app = {querySelector: sel => (sel.startsWith("input") ? input : sel.includes("total-modifier") ? total : {click: () => closed.push(true)})};
+  return {app, input, writes, closed};
+}
+
+test("dsa-41: a player's roll opens the system dialog with the modifier, written in only when the system did not", async () => {
+  const {dsa41} = await import("../scripts/adapters/dsa41.mjs");
+  for ( const [label, systemFills, expectWrites] of [["newer system", true, 0], ["older system", false, 1]] ) {
+    const dialog = fakeDialog("0");
+    const open = [];
+    const sent = [];
+    globalThis.document = {querySelectorAll: () => open};
+    globalThis.game = {dsa41: {
+      character: () => null,
+      rollAttribute: async (actor, key, options) => {
+        sent.push(options);
+        if ( systemFills ) dialog.input._v = String(options.mod);
+        open.push(dialog.app);
+        return {};
+      },
+      rollSkill: async () => ({}), rollCombat: async () => ({})
+    }};
+    try {
+      const done = await dsa41.roll({name: "A", items: []}, {type: "attribute", key: "courage", dc: 2}, {});
+      assert.equal(done, true, label);
+      assert.deepEqual(sent, [{dialog: true, mod: 2}], label);
+      assert.equal(dialog.writes.length, expectWrites, label);
+      assert.equal(dialog.input.value, "2", label);
+      assert.equal(dialog.closed.length, 0, label);
+    } finally {
+      delete globalThis.document;
+      delete globalThis.game;
+    }
+  }
+});
+
+test("dsa-41: a dialog that cannot take the modifier is closed and the roll runs at once", async () => {
+  const {dsa41} = await import("../scripts/adapters/dsa41.mjs");
+  const dialog = fakeDialog("0");
+  // The field ignores writes: the total never moves
+  Object.defineProperty(dialog.input, "dispatchEvent", {value: () => {}});
+  const open = [];
+  const sent = [];
+  globalThis.document = {querySelectorAll: () => open};
+  globalThis.game = {dsa41: {
+    character: () => null,
+    rollAttribute: async (actor, key, options) => { sent.push(options); if ( options.dialog ) open.push(dialog.app); return {}; },
+    rollSkill: async () => ({}), rollCombat: async () => ({})
+  }};
+  try {
+    const done = await dsa41.roll({name: "A", items: []}, {type: "attribute", key: "courage", dc: 2}, {});
+    assert.equal(done, true);
+    assert.deepEqual(sent.map(o => o.dialog), [true, false]);
+    assert.equal(dialog.closed.length, 1);
+  } finally {
+    delete globalThis.document;
+    delete globalThis.game;
+  }
+});
+
+test("dsa-41: an action a condition blocks is reported and nothing is rolled", async () => {
+  const {dsa41} = await import("../scripts/adapters/dsa41.mjs");
+  const calls = [];
+  globalThis.game = {dsa41: {
+    character: () => ({isActionBlocked: kind => kind === "dodge"}),
+    rollSkill: async () => ({}), rollAttribute: async () => ({}),
+    rollCombat: async (...a) => { calls.push(a); return {}; }
+  }};
+  try {
+    const actor = {name: "Iwar", items: []};
+    assert.equal(await dsa41.roll(actor, {type: "combat", key: "dodge", dc: 0}, {fastForward: true}), false);
+    assert.deepEqual(calls, []);
+    assert.equal(await dsa41.roll(actor, {type: "combat", key: "parry", dc: 0}, {fastForward: true}), true);
+    assert.equal(calls.length, 1);
+  } finally {
+    delete globalThis.game;
+  }
 });

@@ -4,7 +4,7 @@
  * button on the card, the GM can roll for anyone and take a result back.
  */
 
-import {getAdapter} from "./adapters/index.mjs";
+import {dcValue, getAdapter} from "./adapters/index.mjs";
 import {MODULE_ID, esc, setting, t} from "./config.mjs";
 import {contestOutcome, rollId, summarize, viewFor} from "./request-model.mjs";
 import {damageRows, openDamage} from "./damage-model.mjs";
@@ -24,11 +24,11 @@ export function metaLine(request, dcVisible) {
   const dcKey = `SRR.Card.${adapter.dcName ?? "dc"}`;
   if ( request.against ) parts.push(t("SRR.Card.against", {name: request.against.name, title: request.against.title ?? ""}));
   if ( request.dc !== null ) {
-    if ( dcVisible ) parts.push(t(dcKey, {dc: request.dc}) + (request.showDc ? "" : ` (${t("SRR.Card.hidden")})`));
+    if ( dcVisible ) parts.push(t(dcKey, {dc: dcValue(request.dc, adapter)}) + (request.showDc ? "" : ` (${t("SRR.Card.hidden")})`));
     else parts.push(t(game.i18n.has(`SRR.Card.${adapter.dcName}Hidden`) ? `SRR.Card.${adapter.dcName}Hidden` : "SRR.Card.dcHidden"));
   }
   // Savage Worlds always rolls against a target number, 4 unless the GM set one
-  else if ( Number.isFinite(adapter.defaultDc) ) parts.push(t(dcKey, {dc: adapter.defaultDc}));
+  else if ( Number.isFinite(adapter.defaultDc) ) parts.push(t(dcKey, {dc: dcValue(adapter.defaultDc, adapter)}));
   if ( request.mode !== "public" ) parts.push(t(`SRR.Mode.${request.mode}`));
   if ( request.advantage !== "normal" ) parts.push(advantageLabel(request));
   if ( request.group ) parts.push(t(`SRR.Card.groupRule.${request.groupRule ?? "half"}`));
@@ -55,6 +55,8 @@ function outcomeText(result, scheme) {
   if ( result.success === null || result.success === undefined ) return "";
   if ( (scheme === "swade") && (result.raises > 0) ) return t("SRR.Outcome.raises", {count: result.raises});
   const degree = (scheme === "d20") ? (result.success ? "success" : "failure") : (result.degree ?? "");
+  // A system with words of its own (lucky, fumble)
+  if ( game.i18n.has(`SRR.Outcome.${scheme}.${degree}`) ) return t(`SRR.Outcome.${scheme}.${degree}`);
   return game.i18n.has(`SRR.Outcome.${degree}`) ? t(`SRR.Outcome.${degree}`) : "";
 }
 
@@ -112,6 +114,8 @@ function resultCell(request, entry, view, rollable, mark=null) {
     : (result.natural === 1) ? `<i class="fa-solid fa-skull srr-nat srr-nat-1" data-tooltip="${esc(t("SRR.Card.nat1"))}" inert></i>` : "";
   // Daggerheart: the Hope or Fear of the roll shows with the total, a critical success says it itself
   const duality = result.duality ? dualityChip(result.duality) : "";
+  // The unit of the total (points left of a talent check)
+  const unit = (result.unit && game.i18n.has(`SRR.Unit.${result.unit}`)) ? `<small class="srr-unit">${esc(t(`SRR.Unit.${result.unit}`))}</small>` : "";
   const outcome = (shown.outcome && !(duality && (result.degree === "criticalSuccess"))) ? outcomeText(result, scheme) : "";
   let icon = !shown.outcome || (result.success === null) ? ""
     : result.success ? `<i class="fa-solid fa-circle-check srr-pass" inert></i>`
@@ -123,7 +127,7 @@ function resultCell(request, entry, view, rollable, mark=null) {
       : `<i class="fa-solid fa-equals srr-tie" inert></i>`;
     words = t(`SRR.Card.pair.${mark}`);
   }
-  return `<span class="srr-outcome">${natural}<strong class="srr-total">${esc(result.total)}</strong>${icon}`
+  return `<span class="srr-outcome">${natural}<strong class="srr-total">${esc(result.total)}</strong>${unit}${icon}`
     + `${words ? `<small>${esc(words)}</small>` : ""}${duality}</span>`;
 }
 
@@ -265,7 +269,7 @@ export function cardHtml(request) {
   const hurtLine = request.damage ? damageLine(request, isGM) : "";
   const applyAll = canApply && openDamage(request, adapter.scheme).length ? `<button type="button" class="srr-rest srr-dmg-all" data-action="srrDamageAll">
     <i class="fa-solid fa-heart-crack" inert></i> ${esc(t("SRR.Damage.applyAll"))}</button>` : "";
-  return `<div class="srr-card" data-srr-theme="${esc(theme())}">
+  return `<div class="srr-card" data-srr-theme="${esc(theme())}" data-srr-scheme="${esc(adapter.scheme)}">
     <header class="srr-card-head"><i class="fa-solid fa-dice-d20" inert></i><div>
       <strong>${esc(describe(request))}</strong>${meta ? `<span class="srr-card-meta">${esc(meta)}</span>` : ""}</div></header>
     ${note}${hurtLine}<ol class="srr-entries">${rows}</ol>

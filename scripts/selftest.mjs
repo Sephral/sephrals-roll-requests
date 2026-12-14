@@ -16,7 +16,8 @@ const METHODS = {
   swade: {attribute: "rollAttribute", skill: "rollSkill"},
   crucible: {skill: "rollSkill"},
   daggerheart: {trait: "rollTrait", reaction: "rollTrait"},
-  tormenta20: {attribute: "rollAtributo", skill: "rollPericia", save: "rollPericia"}
+  tormenta20: {attribute: "rollAtributo", skill: "rollPericia", save: "rollPericia"},
+  "dsa-41": {attribute: "rollAttribute", skill: "rollSkill", combat: "rollCombatAction"}
 };
 
 /**

@@ -8,13 +8,14 @@ import {firstTotal, naturalD20, rollFormula} from "./common.mjs";
 import {crucible} from "./crucible.mjs";
 import {daggerheart} from "./daggerheart.mjs";
 import {dnd5e} from "./dnd5e.mjs";
+import {dsa41} from "./dsa41.mjs";
 import {pf2e} from "./pf2e.mjs";
 import {swade} from "./swade.mjs";
 import {tormenta20} from "./tormenta20.mjs";
 
 /** Every system adapter by system id. */
 /** Starfinder 2e is built on the Pathfinder 2e engine and shares its adapter. */
-export const ADAPTERS = {dnd5e, pf2e, sf2e: pf2e, swade, crucible, daggerheart, tormenta20};
+export const ADAPTERS = {dnd5e, pf2e, sf2e: pf2e, swade, crucible, daggerheart, tormenta20, "dsa-41": dsa41};
 
 /** The adapter for any other system: formula rolls only. */
 export const generic = {
@@ -92,4 +93,14 @@ export function rollGroups(actors=[]) {
  */
 export function choiceLabel(type, key, groups=rollGroups()) {
   return groups.find(g => g.type === type)?.options.find(o => o.key === key)?.label ?? null;
+}
+
+/**
+ * A DC as text. Systems whose number is a modifier show the sign of a positive one (+3).
+ * @param {number|string} dc
+ * @param {object} [adapter]
+ * @returns {string}
+ */
+export function dcValue(dc, adapter=getAdapter()) {
+  return (adapter.dcSigned && (Number(dc) > 0)) ? `+${dc}` : String(dc);
 }

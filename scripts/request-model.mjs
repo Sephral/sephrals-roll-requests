@@ -24,8 +24,19 @@ export const REQUEST_VERSION = 1;
 /** Longest note on a card. */
 const NOTE_LENGTH = 200;
 
+/** The lowest DC a system accepts: 0, or below 0 where the value is a modifier (an easier roll). */
+let dcMin = 0;
+
 /**
- * A DC from user input: a whole number from 0 to 999, or null for none.
+ * Set the lowest DC of the running system (its adapter says so).
+ * @param {number} [min=0]
+ */
+export function setDcMin(min=0) {
+  dcMin = Number.isFinite(min) ? Math.min(0, Math.round(min)) : 0;
+}
+
+/**
+ * A DC from user input: a whole number from the lowest DC of the system (0) to 999, or null for none.
  * @param {*} value
  * @returns {number|null}
  */
@@ -33,7 +44,7 @@ export function parseDc(value) {
   if ( (value === null) || (value === undefined) || (String(value).trim() === "") ) return null;
   const number = Number(value);
   if ( !Number.isFinite(number) ) return null;
-  return Math.min(999, Math.max(0, Math.round(number)));
+  return Math.min(999, Math.max(dcMin, Math.round(number)));
 }
 
 /**
