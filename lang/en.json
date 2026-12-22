@@ -117,7 +117,7 @@
       "npc": "No player",
       "remove": "Remove",
       "offline": "offline",
-      "offlineShort": "off",
+      "offlineShort": "offline",
       "drop": "Add player",
       "dropHint": "Click to choose, or drag actors and tokens here.",
       "addPlayerFilter": "Search by name",
