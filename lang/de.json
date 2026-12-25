@@ -31,7 +31,7 @@
       },
       "sceneControl": {
         "name": "Knopf in der Token-Leiste",
-        "hint": "Zeigt den Knopf für Anforderungen in der Token-Leiste links."
+        "hint": "Zeigt den Knopf für Anforderungen in der Token-Leiste links. Bei mehreren Modulen steht er dort im Menü „Sephral’s Modulwerkzeuge“."
       },
       "playerLinks": {
         "name": "Spieler dürfen über Journal-Links würfeln",

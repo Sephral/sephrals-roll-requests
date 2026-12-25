@@ -31,7 +31,7 @@
       },
       "sceneControl": {
         "name": "Button in the token controls",
-        "hint": "Shows the request button in the token controls on the left."
+        "hint": "Shows the request button in the token controls on the left. With several modules it is in the menu Sephral’s Module Tools there."
       },
       "playerLinks": {
         "name": "Players may roll from journal links",

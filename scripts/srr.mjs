@@ -5,6 +5,7 @@ import {onRenderBehaviorConfig, planned, createPlanned, editPlanned, deletePlann
 import {onActorContextOptions, onRenderTokenHUD} from "./entry-points.mjs";
 import {saveDebugFile} from "./debug-file.mjs";
 import {registerHubModule} from "./hub.mjs";
+import {registerTools} from "./menu.mjs";
 import {registerTips} from "./tips.mjs";
 import {registerEnricher, registerLinkClicks} from "./links.mjs";
 import {applyDamage, undoDamage} from "./damage.mjs";
@@ -27,6 +28,7 @@ const TOOL = "srrRequest";
 
 Hooks.once("init", () => {
   registerHubModule({moduleId: MODULE_ID, tested: TESTED_VERSIONS});
+  registerTools(MODULE_ID, {tools: [{control: TOOL, category: "table", order: 40, pin: "gm"}]});
   setDcMin(getAdapter().dcMin ?? 0);
   // "Did you know?" tips in the request window, for features that are easy to miss (the GM only)
   registerTips(MODULE_ID, [
