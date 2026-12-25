@@ -42,7 +42,7 @@ export function dsa41Groups(actors=[], text=key => key) {
   return [
     {type: "skill", title: text("SRR.DSA.skill"), icon: "fa-star", cols: 3, headWidth: 100,
       options: sortByLabel([...talents].map(([key, label]) => ({key, label})))},
-    {type: "attribute", title: text("SRR.DSA.attribute"), icon: "fa-dice-d20", cols: 4, options: attributes},
+    {type: "attribute", title: text("SRR.DSA.attribute"), icon: "fa-dice-d20", cols: 4, headWidth: 100, options: attributes},
     {type: "combat", title: text("SRR.DSA.combat"), icon: "fa-swords", cols: 2, options: combat}
   ].filter(group => group.options.length);
 }

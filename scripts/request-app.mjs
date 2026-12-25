@@ -1226,6 +1226,8 @@ export class RequestWindow extends ApplicationV2 {
     const rows = (game.actors?.contents ?? []).filter(actor => !inList.has(actor.uuid) && actor.testUserPermission(game.user, "OBSERVER"))
       .map(actor => ({uuid: actor.uuid, name: actor.name, img: actor.img, owners: playerOwners(actor).map(user => user.name).join(", ")}));
     let uuids;
+    // the hint of the button would stay over the dialog, which takes the mouse away from it
+    game.tooltip?.deactivate();
     try {
       uuids = await foundry.applications.api.DialogV2.prompt({
         classes: ["srr-app", "srr-picker-dialog"],

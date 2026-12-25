@@ -131,8 +131,8 @@ async function openCard(kind) {
  * @param {object} options
  * @returns {Promise<Application>}
  */
-async function openDialog({id, title, build, ok}) {
-  return openSampleHtml({moduleId: MODULE_ID, id, title, width: 400, body: () => {
+async function openDialog({id, title, build, ok, classes=[]}) {
+  return openSampleHtml({moduleId: MODULE_ID, id, title, width: 400, classes, body: () => {
     const element = document.createElement("div");
     element.innerHTML = build() + `<footer class="form-footer" style="display:flex;justify-content:flex-end;margin-top:8px">
       <button type="button" class="default"><i class="fa-solid fa-check" inert></i> ${esc(ok)}</button></footer>`;
@@ -140,6 +140,9 @@ async function openDialog({id, title, build, ok}) {
     return element;
   }});
 }
+
+/** The classes of the real "Add player" dialog, so the sample looks like it. */
+const PICKER = ["srr-app", "srr-picker-dialog"];
 
 /** The rows of the add dialog: actors not in the list yet. */
 function pickerRows(withHeroes) {
@@ -222,9 +225,9 @@ export function sampleWindows() {
     entry("prompt-choice", "player", say("entry.promptChoice"), () => openPrompt("choice")),
     ...CARDS.map(kind => entry(`card-${kind}`, "card", say(`entry.card.${kind}`), () => openCard(kind))),
     ...SYSTEM_CARDS.map(kind => entry(`card-${kind}`, "system", say(`entry.card.${kind}`), () => openCard(kind))),
-    entry("add-player", "dialog", say("entry.addPlayer"), () => openDialog({id: "add-player", title: t("SRR.Request.drop"),
+    entry("add-player", "dialog", say("entry.addPlayer"), () => openDialog({id: "add-player", classes: PICKER, title: t("SRR.Request.drop"),
       ok: t("SRR.Request.addPlayerOk"), build: () => pickerHtml(pickerRows(true))})),
-    entry("add-player-empty", "dialog", say("entry.addPlayerEmpty"), () => openDialog({id: "add-player-empty", title: t("SRR.Request.drop"),
+    entry("add-player-empty", "dialog", say("entry.addPlayerEmpty"), () => openDialog({id: "add-player-empty", classes: PICKER, title: t("SRR.Request.drop"),
       ok: t("SRR.Request.addPlayerOk"), build: () => pickerHtml([])})),
     entry("plan", "dialog", say("entry.plan"), () => openDialog({id: "plan", title: t("SRR.Planned.dialogTitle"), ok: t("SRR.Planned.ok"),
       build: () => plannedFormHtml({text: `${describeRoll({type: "save", key: "dex", title: say("roll.dexterity")})}, ${t("SRR.Card.dc", {dc: 14})}`,

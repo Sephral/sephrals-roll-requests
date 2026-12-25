@@ -2,6 +2,7 @@
 
 /* Colors: the warm signature look by default, the dark Foundry look per user */
 .srr-card,
+.srr-picker-dialog,
 .srr-app .srr-body {
   --srr-paper: #fbf6ea;
   --srr-card: rgb(255 250 240 / 0.92);
@@ -25,6 +26,7 @@
 }
 
 .srr-card[data-srr-theme="foundry"],
+.srr-picker-dialog:has(.srr-body[data-srr-theme="foundry"]),
 .srr-app .srr-body[data-srr-theme="foundry"] {
   --srr-paper: #24211e;
   --srr-card: rgb(255 255 255 / 0.05);
@@ -120,6 +122,7 @@
   height: 1.75rem;
   flex: 0 0 1.75rem;
   object-fit: cover;
+  object-position: top;
   border: none;
   border-radius: 50%;
   background: var(--srr-soft);
@@ -387,7 +390,7 @@
 
 .srr-chip {
   display: inline-flex;
-  max-width: 13rem;
+  max-width: 14.5rem;
   border: 1px solid var(--srr-line-strong);
   border-radius: 13px;
   background: var(--srr-field);
@@ -396,6 +399,8 @@
 
 .srr-rq .srr-chip button {
   display: flex;
+  /* a long name gives way, the cross behind it stays */
+  flex: 0 1 auto;
   align-items: center;
   gap: 4px;
   min-width: 0;
@@ -753,6 +758,7 @@
   width: 20px;
   height: 20px;
   object-fit: cover;
+  object-position: top;
   border: none;
   border-radius: 50%;
 }
@@ -796,14 +802,45 @@
 }
 
 /* The picker of "Add player" */
-.srr-picker {
+.srr-picker-dialog .window-content {
+  background: var(--srr-paper);
+}
+
+.srr-picker-dialog .srr-rq.srr-picker {
   gap: 8px;
-  padding: 10px;
+  min-height: 0;
+  padding: 10px 10px 0;
+}
+
+.srr-picker-dialog .form-footer {
+  justify-content: flex-end;
+  padding: 0 10px 10px;
+}
+
+.srr-picker-dialog .form-footer button {
+  border-color: transparent;
+  background: var(--srr-accent);
+  color: var(--srr-on-accent);
+  font-weight: bold;
+}
+
+.srr-picker-dialog .form-footer button:hover {
+  filter: brightness(1.08);
+}
+
+/* Foundry draws checkboxes with these colors, set on the inputs themselves */
+.srr-picker:not([data-srr-theme="foundry"]) input[type="checkbox"] {
+  --checkbox-background-color: #cdbfa6;
+  --checkbox-checked-color: #b5512d;
+  --checkbox-checkmark-color: #fffaf0;
 }
 
 .srr-picker .srr-pick-filter {
   width: 100%;
   box-sizing: border-box;
+  border: 1px solid var(--srr-line-strong);
+  background: var(--srr-field);
+  color: var(--srr-ink);
 }
 
 .srr-picker .srr-pick-list {
@@ -843,6 +880,7 @@
   border: none;
   border-radius: 50%;
   object-fit: cover;
+  object-position: top;
 }
 
 .srr-picker .srr-pick-name {
