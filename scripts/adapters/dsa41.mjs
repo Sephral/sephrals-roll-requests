@@ -69,7 +69,7 @@ export function dsa41Groups(actors=[], text=key => key) {
     short: loc(`DSA.${key}_abbr`) === `DSA.${key}_abbr` ? undefined : loc(`DSA.${key}_abbr`)}));
   const combat = DSA_COMBAT.map(key => ({key, label: loc(`DSA.${key}`) === `DSA.${key}` ? key : loc(`DSA.${key}`)}));
   return [
-    {type: "skill", title: text("SRR.DSA.skill"), icon: "fa-star", cols: 3, headWidth: 100,
+    {type: "skill", title: text("SRR.DSA.skill"), icon: "fa-star", cols: 3, headWidth: 100, extraWidth: 100,
       options: sortByLabel([...talents.values()])},
     {type: "attribute", title: text("SRR.DSA.attribute"), icon: "fa-dice-d20", cols: 4, headWidth: 100, options: attributes},
     {type: "combat", title: text("SRR.DSA.combat"), icon: "fa-swords", cols: 2, options: combat},

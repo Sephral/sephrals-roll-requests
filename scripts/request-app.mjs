@@ -82,6 +82,15 @@ export class RequestWindow extends ApplicationV2 {
   }
 
   /**
+   * How much wider the window opens than usual: for the group titles and for systems with long names of rolls.
+   * @returns {number}
+   */
+  static widthExtra() {
+    const groups = rollGroups();
+    return RequestWindow.headExtra(groups) + Math.max(0, ...groups.map(g => g.extraWidth ?? 0));
+  }
+
+  /**
    * The style of the roll list when the heading column is wider than usual.
    * @param {object[]} groups
    * @returns {string}
@@ -455,7 +464,7 @@ export class RequestWindow extends ApplicationV2 {
       tabs = `<div class="srr-tabs srr-tooltabs">${group.tabs.map(tab => `<button type="button" data-action="srrToolTab"
         data-tab="${esc(tab.id)}" aria-pressed="false">${iconHtml(tab.icon)}<span>${esc(t(`SRR.ToolTab.${tab.id}`))}</span></button>`).join("")}</div>`;
     }
-    return `<section class="srr-rollgroup" data-group="${esc(group.type)}">${head}<div>${tabs}
+    return `<section class="srr-rollgroup" data-group="${esc(group.type)}"${group.extraWidth ? " data-long-names" : ""}>${head}<div>${tabs}
       <div class="srr-rollgrid${group.fit ? " is-fit" : ""}" style="--srr-cols: ${Number(group.cols) || 3}">${buttons}</div></div></section>`;
   }
 
@@ -794,8 +803,17 @@ export class RequestWindow extends ApplicationV2 {
   _onRender(context, options) {
     super._onRender(context, options);
     this.#sync();
+    this.#nameCutRolls();
     this.#applyFilter();
     renderTip(this.element.querySelector(".window-content"), MODULE_ID, {app: this});
+  }
+
+  /** A name too long for its button even in the wider window shows whole in the tooltip. */
+  #nameCutRolls() {
+    for ( const button of this.element.querySelectorAll("[data-long-names] .srr-rollbtn:not([data-tooltip])") ) {
+      const text = button.querySelector("span");
+      if ( text.scrollWidth > text.clientWidth ) button.dataset.tooltip = text.textContent;
+    }
   }
 
   /**
@@ -1612,7 +1630,7 @@ export function openRequestWindow(defaults={}) {
     return open;
   }
   open?.close();
-  const app = new RequestWindow(defaults, {position: {width: 760 + RequestWindow.headExtra()}});
+  const app = new RequestWindow(defaults, {position: {width: 760 + RequestWindow.widthExtra()}});
   app.render({force: true});
   return app;
 }
