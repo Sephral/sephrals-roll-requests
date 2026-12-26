@@ -92,7 +92,12 @@ export function rollGroups(actors=[]) {
  * @returns {string|null}
  */
 export function choiceLabel(type, key, groups=rollGroups()) {
-  return groups.find(g => g.type === type)?.options.find(o => o.key === key)?.label ?? null;
+  // A system can split a type into several groups
+  for ( const group of groups ) {
+    const option = (group.type === type) ? group.options.find(o => o.key === key) : null;
+    if ( option ) return option.label ?? null;
+  }
+  return null;
 }
 
 /**

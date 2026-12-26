@@ -17,9 +17,28 @@ export const DSA_ATTRIBUTES = ["courage", "cleverness", "intuition", "charisma",
 /** The combat rolls. */
 export const DSA_COMBAT = ["attack", "parry", "dodge", "rangedAttack"];
 
+/** Talents of rituals and liturgies by the start of their id, the names can be in any language. */
+const MAGIC_TALENT = /^talent-(?:(ritualkenntnis|ritualfertigkeit)|(liturgiekenntnis))(?:-|$)/;
+
 /** A d20 of 1 is lucky, a d20 of 20 is a fumble. */
 const LUCKY = 1;
 const FUMBLE = 20;
+
+/**
+ * What sets a talent of rituals or liturgies apart from the others of its kind, for a button under the title of the
+ * kind: "Ritualkenntnis: Gildenmagie" is "Gildenmagie", "Liturgiekenntnis (Boron)" is "Boron". A name that does not
+ * say more than the kind stays whole.
+ * @param {string} name
+ * @param {string} kind   The kind as the id names it
+ * @returns {string}
+ */
+export function shortTalentName(name, kind) {
+  const text = String(name ?? "").trim();
+  // A renamed talent keeps the form: the kind, then a colon or brackets
+  const rest = text.toLowerCase().startsWith(kind) ? text.slice(kind.length) : text.replace(/^[^:(]+(?=:|\([^()]*\)$)/, "");
+  const own = rest.replace(/^[\s:]+/, "");
+  return /^\(([^()]+)\)$/.exec(own)?.[1] ?? (own || text);
+}
 
 /**
  * The roll choices.
@@ -29,21 +48,33 @@ const FUMBLE = 20;
  */
 export function dsa41Groups(actors=[], text=key => key) {
   const talents = new Map();
+  const rituals = new Map();
+  const liturgies = new Map();
   for ( const actor of actors ) {
     for ( const item of actor?.items ?? [] ) {
       if ( item.type !== "talent" ) continue;
       const sid = item.system?.sid;
-      if ( sid && !talents.has(sid) ) talents.set(sid, item.name);
+      if ( !sid ) continue;
+      const [, ritual, liturgy] = MAGIC_TALENT.exec(sid) ?? [];
+      const list = ritual ? rituals : liturgy ? liturgies : talents;
+      if ( list.has(sid) ) continue;
+      const option = {key: sid, label: item.name};
+      const short = (list === talents) ? item.name : shortTalentName(item.name, ritual ?? liturgy);
+      list.set(sid, (short === item.name) ? option : {...option, short});
     }
   }
+  const lang = globalThis.game?.i18n?.lang ?? "en";
+  const byShort = list => [...list.values()].sort((a, b) => (a.short ?? a.label).localeCompare(b.short ?? b.label, lang));
   const attributes = DSA_ATTRIBUTES.map(key => ({key, label: loc(`DSA.${key}`) === `DSA.${key}` ? key : loc(`DSA.${key}`),
     short: loc(`DSA.${key}_abbr`) === `DSA.${key}_abbr` ? undefined : loc(`DSA.${key}_abbr`)}));
   const combat = DSA_COMBAT.map(key => ({key, label: loc(`DSA.${key}`) === `DSA.${key}` ? key : loc(`DSA.${key}`)}));
   return [
     {type: "skill", title: text("SRR.DSA.skill"), icon: "fa-star", cols: 3, headWidth: 100,
-      options: sortByLabel([...talents].map(([key, label]) => ({key, label})))},
+      options: sortByLabel([...talents.values()])},
     {type: "attribute", title: text("SRR.DSA.attribute"), icon: "fa-dice-d20", cols: 4, headWidth: 100, options: attributes},
-    {type: "combat", title: text("SRR.DSA.combat"), icon: "fa-swords", cols: 2, options: combat}
+    {type: "combat", title: text("SRR.DSA.combat"), icon: "fa-swords", cols: 2, options: combat},
+    {type: "skill", title: text("SRR.DSA.ritual"), icon: "fa-hat-wizard", fit: true, headWidth: 100, options: byShort(rituals)},
+    {type: "skill", title: text("SRR.DSA.liturgy"), icon: "fa-hands-praying", cols: 3, headWidth: 100, options: byShort(liturgies)}
   ].filter(group => group.options.length);
 }
 
@@ -418,6 +449,7 @@ export const dsa41 = {
   dcSigned: true,
   rollsOfActors: true,
   dcChips: [-5, -2, 2, 5, 7, 10],
+  formulaExample: "1d6 + 4",
   quick: ["skill:talent-sinnenschaerfe", "skill:talent-koerperbeherrschung", "skill:talent-selbstbeherrschung", "attribute:courage", "attribute:intuition"],
 
   /**

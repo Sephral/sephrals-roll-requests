@@ -585,7 +585,9 @@
     "DSA": {
       "skill": "Talents",
       "attribute": "Attributes",
-      "combat": "Combat"
+      "combat": "Combat",
+      "ritual": "Rituals",
+      "liturgy": "Liturgies"
     }
   }
 }

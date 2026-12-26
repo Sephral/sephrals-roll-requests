@@ -21,6 +21,9 @@ const {ApplicationV2} = foundry.applications.api;
 /** The DC buttons of systems that name none. */
 const DC_CHIPS = [5, 10, 12, 15, 18, 20, 25, 30];
 
+/** The example in the empty formula field, for systems that name none. */
+const FORMULA_EXAMPLE = "1d20 + @abilities.dex.mod";
+
 /** How many saved presets and last rolls stand above the buttons. */
 const PRESET_LIMIT = 12;
 const RECENT_LIMIT = 5;
@@ -441,7 +444,7 @@ export class RequestWindow extends ApplicationV2 {
       const values = this.#values;
       return `<section class="srr-rollgroup" data-group="formula" data-search="${esc(searchText(t("SRR.Section.formula"), t("SRR.Type.formula")))}">${head}
         <div class="srr-formula">
-          <input type="text" name="formula" value="${esc(values.formula)}" placeholder="1d20 + @abilities.dex.mod" aria-label="${esc(t("SRR.Request.formula"))}">
+          <input type="text" name="formula" value="${esc(values.formula)}" placeholder="${esc(getAdapter().formulaExample ?? FORMULA_EXAMPLE)}" aria-label="${esc(t("SRR.Request.formula"))}">
           <input type="text" name="label" value="${esc(values.label)}" placeholder="${esc(t("SRR.Request.labelHint"))}" aria-label="${esc(t("SRR.Request.label"))}">
         </div></section>`;
     }
@@ -639,7 +642,7 @@ export class RequestWindow extends ApplicationV2 {
   #vsRollOptions() {
     const groups = this.#groups().filter(group => !["formula", "passive", "combat", "flat"].includes(group.type));
     const current = this.#values.vsRoll;
-    return groups.map(group => `<optgroup label="${esc(t(`SRR.Section.${group.type}`))}">${group.options.map(option => {
+    return groups.map(group => `<optgroup label="${esc(group.title ?? t(`SRR.Section.${group.type}`))}">${group.options.map(option => {
       const id = rollId(group.type, option.key);
       return `<option value="${esc(id)}"${id === current ? " selected" : ""}>${esc(this.#rollText({...option, type: group.type}))}</option>`;
     }).join("")}</optgroup>`).join("");

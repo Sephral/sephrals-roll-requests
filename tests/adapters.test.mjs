@@ -5,7 +5,7 @@ import {crucible, crucibleGroups, crucibleRollArgs} from "../scripts/adapters/cr
 import {bestTrait, daggerheart, daggerheartGroups, daggerheartRollArgs, dualityMatches, dualityOf, experienceSlug,
   experiencesOf} from "../scripts/adapters/daggerheart.mjs";
 import {dnd5e, dnd5eGroups, dnd5eMessage, dnd5eRollArgs, dnd5eRollKind} from "../scripts/adapters/dnd5e.mjs";
-import {ADAPTERS, generic, getAdapter} from "../scripts/adapters/index.mjs";
+import {ADAPTERS, choiceLabel, generic, getAdapter} from "../scripts/adapters/index.mjs";
 import {checkContext, flatFormula, pf2e, pf2eGroups, pf2eRollArgs} from "../scripts/adapters/pf2e.mjs";
 import {findSkill, swade, swadeGroups, swadeSlug} from "../scripts/adapters/swade.mjs";
 import {shiftSkipsDialog, tormenta20, tormenta20Groups, tormenta20Label, tormenta20RollArgs} from "../scripts/adapters/tormenta20.mjs";
@@ -522,6 +522,38 @@ test("dsa-41: the dialog's modifiers, the groups and the signed modifier", async
   assert.equal(groups[1].options.length, 8);
   assert.equal(groups[2].options.length, 4);
   assert.equal(dsa41.dcSigned, true);
+});
+
+test("dsa-41: talents of rituals and liturgies are groups of their own at the end, known by their id", async () => {
+  const {dsa41Groups, shortTalentName} = await import("../scripts/adapters/dsa41.mjs");
+  const talent = (sid, name) => ({type: "talent", name, system: {sid, type: "special", category: "gift"}});
+  const mage = {items: [talent("talent-ritualkenntnis-gildenmagie", "Ritualkenntnis: Gildenmagie"), talent("talent-magiekunde", "Magiekunde"),
+    talent("talent-gefahreninstinkt", "Gefahreninstinkt")]};
+  const shaman = {items: [talent("talent-ritualfertigkeit-geister-rufen", "Ritualfertigkeit Geister rufen"),
+    talent("talent-ritualfertigkeit-geister-aufnehmen-Tairach", "Ritualfertigkeit Geister aufnehmen (Tairach)")]};
+  const priest = {items: [talent("talent-liturgiekenntnis-Rondra", "Liturgiekenntnis (Rondra)"), talent("talent-liturgiekenntnis-Boron", "Liturgiekenntnis (Boron)"),
+    talent("talent-liturgiekenntnis", "Liturgiekenntnis")]};
+  const groups = dsa41Groups([mage, shaman, priest, mage]);
+  assert.deepEqual(groups.map(g => [g.type, g.title]), [["skill", "SRR.DSA.skill"], ["attribute", "SRR.DSA.attribute"], ["combat", "SRR.DSA.combat"],
+    ["skill", "SRR.DSA.ritual"], ["skill", "SRR.DSA.liturgy"]]);
+  assert.deepEqual(groups[0].options.map(o => o.label), ["Gefahreninstinkt", "Magiekunde"]);
+  assert.deepEqual(groups[3].options.map(o => o.short), ["Geister aufnehmen (Tairach)", "Geister rufen", "Gildenmagie"]);
+  assert.deepEqual(groups[4].options.map(o => o.short ?? o.label), ["Boron", "Liturgiekenntnis", "Rondra"]);
+  // The card and the tooltip keep the whole name, also of a choice in a later group of the same type
+  assert.equal(choiceLabel("skill", "talent-liturgiekenntnis-Boron", groups), "Liturgiekenntnis (Boron)");
+  assert.equal(choiceLabel("skill", "talent-magiekunde", groups), "Magiekunde");
+  assert.equal(choiceLabel("skill", "talent-nope", groups), null);
+  // Names somebody translated
+  assert.equal(shortTalentName("Ritual knowledge: Guild magic", "ritualkenntnis"), "Guild magic");
+  assert.equal(shortTalentName("Liturgical knowledge (Boron)", "liturgiekenntnis"), "Boron");
+  assert.equal(shortTalentName("Summon spirits", "ritualfertigkeit"), "Summon spirits");
+  // Without such talents the window has the three groups it always had
+  assert.equal(dsa41Groups([{items: [talent("talent-magiekunde", "Magiekunde")]}]).length, 3);
+});
+
+test("a system can name its own example of a formula, the others keep the common one", async () => {
+  assert.equal(ADAPTERS["dsa-41"].formulaExample, "1d6 + 4");
+  for ( const [id, adapter] of Object.entries(ADAPTERS) ) if ( id !== "dsa-41" ) assert.equal(adapter.formulaExample, undefined, id);
 });
 
 test("dsa-41: a message answers the request of its kind", async () => {
