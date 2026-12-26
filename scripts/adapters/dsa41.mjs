@@ -273,6 +273,18 @@ function blocked(character, key) {
   }
 }
 
+/**
+ * Whether a character may try a check on a talent: an own one, or by the newer system a basic talent nobody wrote down
+ * (it counts with 0). A talent that was never learned allows no check.
+ * @param {Actor} actor
+ * @param {string} sid
+ * @returns {boolean}
+ */
+function mayTry(actor, sid) {
+  if ( actor?.items?.some?.(item => (item.type === "talent") && (item.system?.sid === sid)) ) return true;
+  return globalThis.game?.dsa41?.mayRollTalent?.(actor, sid) === true;
+}
+
 /** The modifier names of the combat rolls on a character of the system. */
 const COMBAT_MODIFIERS = {attack: "attackModifiers", parry: "parryModifiers", dodge: "dodgeModifiers", rangedAttack: "rangedAttackModifiers"};
 
@@ -381,7 +393,7 @@ async function rollWithApi(api, actor, request, mod, options) {
     }
   })();
   if ( request.type === "skill" ) {
-    if ( !actor.items.some(i => (i.type === "talent") && (i.system?.sid === request.key)) ) throw new Error(`${actor.name} has no ${request.key}`);
+    if ( !mayTry(actor, request.key) ) throw new Error(`${actor.name} has no ${request.key}`);
   } else if ( request.type === "attribute" ) {
     if ( !DSA_ATTRIBUTES.includes(request.key) ) throw new Error(`Unknown attribute ${request.key}`);
   } else if ( !DSA_COMBAT.includes(request.key) ) throw new Error(`Unknown combat roll ${request.key}`);
@@ -469,6 +481,32 @@ export const dsa41 = {
    */
   isCharacter(actor) {
     return actor?.type === "character";
+  },
+
+  /**
+   * The name of a talent none of the asked characters has: from any other character, else from the talents of the system.
+   * @param {string} type
+   * @param {string} key
+   * @returns {string|null}
+   */
+  labelOf(type, key) {
+    if ( type !== "skill" ) return null;
+    const named = item => (item.type === "talent") && (item.system?.sid === key);
+    for ( const actor of globalThis.game?.actors ?? [] ) {
+      const item = actor.items?.find?.(named);
+      if ( item ) return item.name;
+    }
+    return globalThis.game?.packs?.get("dsa-41.talent")?.index?.find?.(named)?.name ?? null;
+  },
+
+  /**
+   * Why a character gets no roll: a talent that was never learned.
+   * @param {Actor} actor
+   * @param {{type: string, key: string}} roll
+   * @returns {string|null}   The key of the text
+   */
+  refusal(actor, roll) {
+    return ((roll.type === "skill") && !mayTry(actor, roll.key)) ? "SRR.Refused.dsa.long" : null;
   },
 
   /**

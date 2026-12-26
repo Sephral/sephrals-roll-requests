@@ -6,7 +6,7 @@
 
 import {dcValue, getAdapter} from "./adapters/index.mjs";
 import {MODULE_ID, esc, setting, t} from "./config.mjs";
-import {contestOutcome, rollId, summarize, viewFor} from "./request-model.mjs";
+import {allowedChoices, contestOutcome, isRefused, rollId, summarize, viewFor} from "./request-model.mjs";
 import {damageRows, openDamage} from "./damage-model.mjs";
 import {applyDamage, damageSupported, undoDamage} from "./damage.mjs";
 import {canRoll, describe, describeChoice, describeRoll, requestOf, resetEntry} from "./requests.mjs";
@@ -80,10 +80,25 @@ export function dualityChip(duality) {
  * @returns {string}
  */
 export function choiceButtons(request, action, entry, data="") {
-  const buttons = request.choices.map(choice => `<button type="button" class="srr-roll" data-action="${action}"
+  const buttons = allowedChoices(request, entry).map(choice => `<button type="button" class="srr-roll" data-action="${action}"
     data-entry-id="${esc(entry.id)}" data-choice="${esc(rollId(choice.type, choice.key))}"${data}>
     <i class="fa-solid fa-dice-d20" inert></i> ${esc(describeRoll(choice))}</button>`).join("");
   return `<div class="srr-choice-row">${buttons}</div>`;
+}
+
+/**
+ * What stands in place of the roll of a character the rules leave none.
+ * @param {object} request
+ * @param {object} entry
+ * @param {boolean} full   Whether the viewer may know why (not for the NPCs of the GM)
+ * @param {string} [text]  "short" on the card, "prompt" in the window of the player
+ * @returns {string}
+ */
+export function refusedNote(request, entry, full, text="short") {
+  if ( !full ) return `<span class="srr-refused">${esc(t("SRR.Card.noRoll"))}</span>`;
+  const scheme = getAdapter(request.system).scheme;
+  return `<span class="srr-refused" data-tooltip="${esc(t(`SRR.Refused.${scheme}.hint`))}"><i class="fa-solid fa-ban" inert></i>
+    ${esc(t(`SRR.Refused.${scheme}.${text}`))}</span>`;
 }
 
 /**
@@ -96,6 +111,7 @@ export function choiceButtons(request, action, entry, data="") {
  */
 function resultCell(request, entry, view, rollable, mark=null) {
   const result = request.results?.[entry.id];
+  if ( isRefused(request, entry) ) return refusedNote(request, entry, canRoll(entry) || !entry.npc);
   if ( !result ) {
     if ( rollable && request.choices?.length ) return "";
     if ( rollable ) {
@@ -194,12 +210,14 @@ function damageLine(request, isGM) {
  * @returns {string}
  */
 function contestFoot(request, outcome) {
-  const count = outcome.pairs.length;
+  const count = outcome.pairs.filter(pair => pair.winner !== null).length;
   const name = outcome.opponent?.name ?? "";
   const adapter = getAdapter(request.system);
   let text;
+  // A side that may not roll: there is nothing to compare
+  if ( !(outcome.a + outcome.b + outcome.tie) ) return t("SRR.Card.contestNone");
   if ( count === 1 ) {
-    const pair = outcome.pairs[0];
+    const pair = outcome.pairs.find(item => item.winner !== null);
     const mine = request.entries.find(e => e.id === pair.entryId)?.name ?? "";
     if ( pair.winner === "a" ) return t("SRR.Card.contestWins", {name: mine});
     if ( pair.winner === "b" ) return t("SRR.Card.contestWins", {name});
@@ -232,10 +250,11 @@ export function cardHtml(request) {
   const ordered = contest ? [...request.entries.filter(e => e.side !== "b"), ...request.entries.filter(e => e.side === "b")] : request.entries;
   const rows = ordered.map(entry => {
     const result = request.results?.[entry.id];
-    const rollable = !result && canRoll(entry);
+    const refused = isRefused(request, entry);
+    const rollable = !result && !refused && canRoll(entry);
     const shown = view.entry(entry);
     const winner = winnerOf(entry);
-    const state = !result ? "pending" : winner ? (winner === "a" ? "success" : winner === "b" ? "failure" : "rolled")
+    const state = refused ? "refused" : !result ? "pending" : winner ? (winner === "a" ? "success" : winner === "b" ? "failure" : "rolled")
       : (contest || !shown.outcome || (result.success === null)) ? "rolled" : result.success ? "success" : "failure";
     const reset = isGM && result && (request.type !== "passive") ? `<button type="button" class="srr-reset" data-action="srrReset"
       data-entry-id="${esc(entry.id)}" data-tooltip="${esc(t("SRR.Card.reset"))}"
@@ -255,6 +274,7 @@ export function cardHtml(request) {
 
   let foot;
   if ( !summary.complete ) foot = t("SRR.Card.progress", {rolled: summary.rolled, count: summary.count});
+  else if ( !summary.count ) foot = t("SRR.Card.noneRoll");
   else if ( contest ) foot = (isGM || (request.mode === "public")) ? contestFoot(request, contest) : t("SRR.Card.allRolled");
   else if ( view.summary && (request.dc !== null || summary.passed + summary.failed > 0) ) {
     foot = t("SRR.Card.passed", {passed: summary.passed, count: summary.count});

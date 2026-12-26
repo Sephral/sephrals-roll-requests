@@ -12,7 +12,7 @@ import {applyDamage, undoDamage} from "./damage.mjs";
 import {buildLink, parseLink} from "./link-model.mjs";
 import {renderCard} from "./card.mjs";
 import {applyModuleLanguage} from "./language.mjs";
-import {openPrompt, refreshPrompt} from "./prompt-app.mjs";
+import {noticeRefused, openPrompt, refreshPrompt} from "./prompt-app.mjs";
 import {openRequestWindow} from "./request-app.mjs";
 import {publicResult, setDcMin} from "./request-model.mjs";
 import {createRequest, createSecretRequest, onCreateChatMessage, onUpdateAnswer, onUpdateChatMessage, openCards, rememberCard, requestOf,
@@ -190,6 +190,7 @@ function onCreate(message) {
   onCreateChatMessage(message);
   if ( !requestOf(message) ) return;
   rememberCard(message);
+  noticeRefused(message);
   refreshPrompt({sound: true});
 }
 

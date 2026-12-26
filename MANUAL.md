@@ -280,7 +280,7 @@ await api.request({actors: canvas.tokens.controlled, type: "passive", key: "prc"
 
 ### Hooks
 
-Every client calls these hooks, so a module that changes documents should run its part on one client only, for example `game.user.isActiveGM`. Each hook receives the request in the form of `getRequest`: `id`, `messageId`, `type`, `key`, `formula`, `label`, `dc`, `mode`, `complete`, `passed`, `failed`, `group` and `contest`, `against`, `damage` (formula, type, rule, total) and `entries` (each with `actorUuid`, `tokenUuid`, `name`, `side`, `winner` and `result`: `total`, `success`, `degree`, `natural`, `messageId` of the roll, `userId`).
+Every client calls these hooks, so a module that changes documents should run its part on one client only, for example `game.user.isActiveGM`. Each hook receives the request in the form of `getRequest`: `id`, `messageId`, `type`, `key`, `formula`, `label`, `dc`, `mode`, `complete`, `passed`, `failed`, `group` and `contest`, `against`, `damage` (formula, type, rule, total) and `entries` (each with `actorUuid`, `tokenUuid`, `name`, `side`, `winner`, `refused` (the rules of the system give this character no roll, it does not count) and `result`: `total`, `success`, `degree`, `natural`, `messageId` of the roll, `userId`).
 
 | Hook | When |
 | --- | --- |

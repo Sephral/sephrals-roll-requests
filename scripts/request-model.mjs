@@ -162,8 +162,54 @@ export function rollOf(request, entry, choice=null) {
 }
 
 /**
+ * The rolls an entry could make: the chosen ones of a request with a choice, otherwise its only one.
+ * @param {object} request
+ * @param {object} entry
+ * @returns {string[]}   Roll ids
+ */
+function rollIdsOf(request, entry) {
+  if ( request?.choices?.length ) return request.choices.map(c => rollId(c.type, c.key));
+  const {type, key} = rollOf(request, entry);
+  return [rollId(type, key)];
+}
+
+/**
+ * Remember on the entries which rolls their character is not allowed to make by the rules of the system.
+ * @param {object} request
+ * @param {(entry: object, roll: {type: string, key: string}) => boolean} refuses
+ */
+export function markRefused(request, refuses) {
+  for ( const entry of request.entries ) {
+    const refused = rollIdsOf(request, entry).filter(id => refuses(entry, parseRollId(id)));
+    if ( refused.length ) entry.refused = refused;
+  }
+}
+
+/**
+ * Whether the rules leave this character no roll of the request at all.
+ * @param {object} request
+ * @param {object} entry
+ * @returns {boolean}
+ */
+export function isRefused(request, entry) {
+  if ( !entry?.refused?.length || request?.results?.[entry.id] ) return false;
+  return rollIdsOf(request, entry).every(id => entry.refused.includes(id));
+}
+
+/**
+ * The choices of a request an entry may take.
+ * @param {object} request
+ * @param {object} entry
+ * @returns {{type: string, key: string, title?: string}[]}
+ */
+export function allowedChoices(request, entry) {
+  const choices = request?.choices ?? [];
+  return entry?.refused?.length ? choices.filter(c => !entry.refused.includes(rollId(c.type, c.key))) : choices;
+}
+
+/**
  * Who wins a contest. The first side wins with the higher total; every character of the first side stands against the
- * one of the second side. A pair with a missing result has no winner yet.
+ * one of the second side. A pair with a missing result has no winner yet, one with a side that may not roll never.
  * @param {object} request
  * @returns {{opponent: object|null, pairs: {entryId: string, winner: "a"|"b"|"tie"|null}[], a: number, b: number, tie: number,
  *   complete: boolean}|null}  null when the request is no contest
@@ -179,7 +225,8 @@ export function contestOutcome(request) {
     return {entryId: entry.id, winner: !ready ? null : mine > theirs ? "a" : mine < theirs ? "b" : "tie"};
   });
   const count = winner => pairs.filter(pair => pair.winner === winner).length;
-  return {opponent, pairs, a: count("a"), b: count("b"), tie: count("tie"), complete: pairs.every(pair => pair.winner !== null)};
+  const never = pair => isRefused(request, opponent) || isRefused(request, entries.find(entry => entry.id === pair.entryId));
+  return {opponent, pairs, a: count("a"), b: count("b"), tie: count("tie"), complete: pairs.every(pair => (pair.winner !== null) || never(pair))};
 }
 
 /**
@@ -325,13 +372,13 @@ export function groupSucceeds(passed, count, rule="half") {
 }
 
 /**
- * Counts of a request.
+ * Counts of a request. Characters the rules leave no roll do not count.
  * @param {object} request
  * @returns {{count: number, rolled: number, pending: number, passed: number, failed: number, complete: boolean,
  *   group: "success"|"failure"|null}}
  */
 export function summarize(request) {
-  const entries = request?.entries ?? [];
+  const entries = (request?.entries ?? []).filter(entry => !isRefused(request, entry));
   const results = request?.results ?? {};
   let rolled = 0;
   let passed = 0;
@@ -344,9 +391,9 @@ export function summarize(request) {
     else if ( result.success === false ) failed++;
   }
   const count = entries.length;
-  const complete = count > 0 && rolled === count;
+  const complete = !!request?.entries?.length && rolled === count;
   const judged = (request?.dc !== null && request?.dc !== undefined) || (passed + failed > 0);
-  const group = (request?.group && complete && judged) ? (groupSucceeds(passed, count, request.groupRule) ? "success" : "failure") : null;
+  const group = (request?.group && complete && judged && count) ? (groupSucceeds(passed, count, request.groupRule) ? "success" : "failure") : null;
   return {count, rolled, pending: count - rolled, passed, failed, complete, group};
 }
 
@@ -408,7 +455,7 @@ export function cardRecipients(mode, gms, players) {
  * @returns {object[]}
  */
 export function pendingFor(request, owns) {
-  return (request?.entries ?? []).filter(entry => !request.results?.[entry.id] && owns(entry));
+  return (request?.entries ?? []).filter(entry => !request.results?.[entry.id] && !isRefused(request, entry) && owns(entry));
 }
 
 /**
@@ -445,6 +492,7 @@ export function publicResult(request, messageId) {
       name: entry.name,
       side: entry.side ?? null,
       winner: winners.get(entry.id) ?? null,
+      refused: isRefused(request, entry),
       result: request.results?.[entry.id] ? {...request.results[entry.id]} : null
     }))
   };

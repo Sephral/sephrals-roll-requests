@@ -8,7 +8,7 @@
 import {getAdapter, rollGroups, choiceLabel} from "./adapters/index.mjs";
 import {HOOKS, MODULE_ID, esc, fromUuidQuiet, gmIds, t} from "./config.mjs";
 import {debugTrace} from "./debug.mjs";
-import {buildRequest, cardRecipients, judge, normalizeOptions, parseRollId, publicResult,
+import {buildRequest, cardRecipients, isRefused, judge, markRefused, normalizeOptions, parseRollId, publicResult,
   pushRecentRequest, requestFromRecent, rollOf, summarize} from "./request-model.mjs";
 import {damageSupported, rollDamage} from "./damage.mjs";
 import {tipUsed} from "./tips.mjs";
@@ -73,6 +73,20 @@ export function canRoll(entry, user=game.user) {
 export function playerOwners(actor) {
   if ( !actor ) return [];
   return game.users.filter(u => !u.isGM && actor.testUserPermission(u, "OWNER"));
+}
+
+/**
+ * Why the rules of the system give a character no roll (a talent only those may try who learned it), as the key of a
+ * text, or null. Most systems let everyone roll everything.
+ * @param {string|null} system
+ * @param {object} entry
+ * @param {{type: string, key: string}} roll
+ * @returns {string|null}
+ */
+export function refusal(system, entry, roll) {
+  const actor = entryActor(entry);
+  if ( !actor || (roll.type === "formula") ) return null;
+  return getAdapter(system).refusal?.(actor, roll) ?? null;
 }
 
 /**
@@ -187,8 +201,10 @@ export async function createRequest(input={}) {
   }
   // The characters' own choices count too (a Savage Worlds skill outside the core skills)
   const groups = rollGroups([...[...entries, ...(opponent ? [opponent] : [])].map(e => entryActor(e)).filter(Boolean), ...(input.rollActors ?? [])]);
+  // A roll of the system none of these characters has keeps its name too, the card then says who cannot make it
+  const labelOf = (type, key) => choiceLabel(type, key, groups) ?? adapter.labelOf?.(type, key) ?? null;
   const rolls = options.choices.length ? options.choices : [options, ...(options.contest ? [options.contest] : [])];
-  if ( rolls.some(roll => (roll.type !== "formula") && !choiceLabel(roll.type, roll.key, groups)) ) {
+  if ( rolls.some(roll => (roll.type !== "formula") && !labelOf(roll.type, roll.key)) ) {
     throw new Error(t("SRR.Error.unknownChoice"));
   }
   // Pathfinder has no opposed rolls: the first side rolls against the DC the other side's check sets
@@ -197,12 +213,12 @@ export async function createRequest(input={}) {
     const modifier = adapter.modifier?.(entryActor(opponent), options.contest.type, options.contest.key);
     if ( !Number.isFinite(modifier) ) throw new Error("SRR.Error.contestNoDc");
     options.dc = 10 + modifier;
-    against = {name: opponent.name, title: choiceLabel(options.contest.type, options.contest.key, groups), dc: options.dc};
+    against = {name: opponent.name, title: labelOf(options.contest.type, options.contest.key), dc: options.dc};
     options.contest = null;
     opponent = null;
   }
   if ( options.damage && !damageSupported(adapter) ) throw new Error("SRR.Error.damageSystem");
-  options.choices = options.choices.map(c => ({...c, title: choiceLabel(c.type, c.key, groups)}));
+  options.choices = options.choices.map(c => ({...c, title: labelOf(c.type, c.key)}));
   const request = buildRequest(options, entries, {
     id: foundry.utils.randomID(12),
     system: game.system.id,
@@ -210,15 +226,16 @@ export async function createRequest(input={}) {
     createdAt: Date.now(),
     userId: game.user.id
   });
-  request.title = (options.type === "formula") ? "" : choiceLabel(options.type, options.key, groups);
+  request.title = (options.type === "formula") ? "" : labelOf(options.type, options.key);
   if ( request.contest ) {
-    request.contest.title = choiceLabel(request.contest.type, request.contest.key, groups);
+    request.contest.title = labelOf(request.contest.type, request.contest.key);
     request.entries.forEach(e => e.side = "a");
     request.entries.push({...opponent, side: "b"});
   }
   if ( against ) request.against = against;
   if ( options.damage ) request.damage = await rollDamage(options.damage);
   if ( request.type === "passive" ) request.results = passiveResults(request, adapter);
+  else markRefused(request, (entry, roll) => !!refusal(request.system, entry, roll));
   // Foundry only makes a combat for a GM, so the players need it to be there
   if ( (request.type === "combat") && (request.key === "initiative") && !game.combat && canvas?.scene ) {
     await getDocumentClass("Combat").create({scene: canvas.scene.id, active: true});
@@ -254,13 +271,14 @@ export async function createRequest(input={}) {
   if ( kinds.includes("reaction") ) countFeature(MODULE_ID, "reactionRequest");
   if ( kinds.includes("experience") ) countFeature(MODULE_ID, "experienceRequest");
   Hooks.callAll(HOOKS.requested, publicResult(request, message.id));
-  if ( request.type === "passive" ) {
+  // Nobody has to roll: a passive value, or nobody may
+  if ( summarize(request).complete ) {
     Hooks.callAll(HOOKS.completed, publicResult(request, message.id));
     return message;
   }
   const {rollEntry} = await import("./rolling.mjs");
   const atOnce = request.mode === "silent" ? request.entries : (request.autoRollNpcs ? request.entries.filter(e => e.npc) : []);
-  for ( const entry of atOnce ) {
+  for ( const entry of atOnce.filter(e => !isRefused(request, e)) ) {
     await rollEntry(message, entry, {fastForward: true}).catch(err => console.error(`${MODULE_ID} |`, err));
   }
   return message;

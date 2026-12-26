@@ -602,6 +602,31 @@ test("dsa-41: with the system's roll API a GM roll runs at once, a talent with t
   }
 });
 
+test("dsa-41: a talent nobody learned gives no roll, a basic talent of the system does", async () => {
+  const {dsa41} = await import("../scripts/adapters/dsa41.mjs");
+  const actor = {type: "character", items: [{type: "talent", system: {sid: "talent-alchimie"}}]};
+  const talent = key => dsa41.refusal(actor, {type: "skill", key});
+  globalThis.game = {};
+  try {
+    assert.equal(talent("talent-alchimie"), null);
+    assert.equal(talent("talent-singen"), "SRR.Refused.dsa.long");
+    assert.equal(dsa41.refusal(actor, {type: "attribute", key: "courage"}), null);
+    globalThis.game = {dsa41: {mayRollTalent: (who, sid) => (who === actor) && (sid === "talent-singen")}};
+    assert.equal(talent("talent-singen"), null);
+    assert.equal(talent("talent-steinschneider__juwelier"), "SRR.Refused.dsa.long");
+    // Its name comes from another character or from the talents of the system
+    const gem = {type: "talent", name: "Steinschneider/Juwelier", system: {sid: "talent-steinschneider__juwelier"}};
+    globalThis.game = {actors: [actor, {items: [gem]}]};
+    assert.equal(dsa41.labelOf("skill", gem.system.sid), gem.name);
+    globalThis.game = {actors: [actor], packs: new Map([["dsa-41.talent", {index: [gem]}]])};
+    assert.equal(dsa41.labelOf("skill", gem.system.sid), gem.name);
+    assert.equal(dsa41.labelOf("skill", "talent-nope"), null);
+    assert.equal(dsa41.labelOf("attribute", "luck"), null);
+  } finally {
+    delete globalThis.game;
+  }
+});
+
 test("dsa-41: without the roll API the actor's own methods roll and the speaker is set", async () => {
   const {dsa41} = await import("../scripts/adapters/dsa41.mjs");
   const calls = [];

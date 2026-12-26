@@ -323,7 +323,18 @@
       "contestStays": "On a tie, things stay as they were.",
       "contestTieStays": "Tie: things stay as they were.",
       "mod": "Modifier {dc}",
-      "modHidden": "Secret modifier"
+      "modHidden": "Secret modifier",
+      "noRoll": "No roll",
+      "noneRoll": "Nobody can roll",
+      "contestNone": "Nothing to compare"
+    },
+    "Refused": {
+      "dsa": {
+        "short": "Has not learned the talent",
+        "prompt": "Has not learned the talent, no check allowed",
+        "hint": "A check needs an activated talent (WdS 13). The GM can allow a related talent instead: request that one, with 5 to 15 points harder.",
+        "long": "{name} has not learned {roll}: no check is allowed."
+      }
     },
     "Outcome": {
       "success": "Success",

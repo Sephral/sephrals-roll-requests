@@ -4,12 +4,24 @@
  */
 
 import {addSettingsGear, esc, isShown, setting, t} from "./config.mjs";
-import {pendingFor} from "./request-model.mjs";
+import {isRefused, pendingFor} from "./request-model.mjs";
 import {canRoll, describe, describeRoll, openCards, requestOf} from "./requests.mjs";
-import {advantageLabel, choiceButtons, metaLine} from "./card.mjs";
+import {advantageLabel, choiceButtons, metaLine, refusedNote} from "./card.mjs";
 import {rollEntry} from "./rolling.mjs";
 
 const {ApplicationV2} = foundry.applications.api;
+
+/** Requests that came in while this client was open and leave the characters of this player no roll at all: card ids. */
+const notices = new Set();
+
+/**
+ * The characters of this player the rules leave no roll.
+ * @param {object} request
+ * @returns {object[]}
+ */
+function refusedFor(request) {
+  return request.entries.filter(entry => isRefused(request, entry) && canRoll(entry));
+}
 
 export class RollPrompt extends ApplicationV2 {
   /** @override */
@@ -30,15 +42,19 @@ export class RollPrompt extends ApplicationV2 {
   }
 
   /**
-   * The open requests with the entries this user still has to roll.
+   * The open requests with the entries this user still has to roll. A character the rules leave no roll stands with
+   * its reason next to the others, or alone right after the request came in.
    * @returns {{card: ChatMessage, request: object, entries: object[]}[]}
    */
   static items() {
     if ( game.user.isGM ) return [];
     // Every client holds whispered cards too, a silent request must not show here
-    return openCards().filter(card => card.visible).map(card => {
+    const cards = new Set([...openCards(), ...[...notices].map(id => game.messages.get(id)).filter(card => card)]);
+    return [...cards].filter(card => card.visible).map(card => {
       const request = requestOf(card);
-      return {card, request, entries: pendingFor(request, entry => canRoll(entry))};
+      const entries = pendingFor(request, entry => canRoll(entry));
+      if ( entries.length || notices.has(card.id) ) entries.push(...refusedFor(request));
+      return {card, request, entries};
     }).filter(item => item.entries.length);
   }
 
@@ -61,12 +77,12 @@ export class RollPrompt extends ApplicationV2 {
       const meta = metaLine(request, !!request.showDc);
       const hint = request.advantage !== "normal" ? `<p class="srr-prompt-hint">${esc(advantageLabel(request))}</p>` : "";
       const note = request.note ? `<p class="srr-card-note">${esc(request.note)}</p>` : "";
-      const rows = entries.map(entry => `<li class="srr-entry is-pending">
+      const rows = entries.map(entry => `<li class="srr-entry is-${isRefused(request, entry) ? "refused" : "pending"}">
         <img class="srr-entry-img" src="${esc(entry.img || "icons/svg/mystery-man.svg")}" alt="">
         <span class="srr-entry-name">${esc(entry.name)}${request.contest ? `<small>${esc(describeRoll(entry.side === "b"
           ? {type: request.contest.type, key: request.contest.key, title: request.contest.title}
           : {type: request.type, key: request.key, title: request.title}))}</small>` : ""}</span>
-        ${request.choices?.length ? choiceButtons(request, "srrPromptRoll", entry, ` data-card-id="${esc(card.id)}"`)
+        ${isRefused(request, entry) ? refusedNote(request, entry, true, "prompt") : request.choices?.length ? choiceButtons(request, "srrPromptRoll", entry, ` data-card-id="${esc(card.id)}"`)
           : `<button type="button" class="srr-roll" data-action="srrPromptRoll" data-card-id="${esc(card.id)}"
           data-entry-id="${esc(entry.id)}"><i class="fa-solid fa-dice-d20" inert></i> ${esc(t("SRR.Card.roll"))}</button>`}
         </li>`).join("");
@@ -88,6 +104,12 @@ export class RollPrompt extends ApplicationV2 {
     const frame = await super._renderFrame(options);
     addSettingsGear(frame);
     return frame;
+  }
+
+  /** @override */
+  _onClose(options) {
+    super._onClose(options);
+    notices.clear();
   }
 
   /**
@@ -114,6 +136,16 @@ let prompt = null;
 
 /** The rolls this client was asked for already, as "card:entry". A roll taken back by the GM counts as new. */
 const known = new Set();
+
+/**
+ * A new request came in: when none of this player's characters may roll it, the window says so once.
+ * @param {ChatMessage} card
+ */
+export function noticeRefused(card) {
+  const request = requestOf(card);
+  if ( game.user.isGM || !request || !card.visible || !refusedFor(request).length ) return;
+  if ( !pendingFor(request, entry => canRoll(entry)).length ) notices.add(card.id);
+}
 
 /**
  * Open, redraw or close the prompt after requests changed. It opens when a roll is new for this player: a new

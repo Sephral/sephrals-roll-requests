@@ -8,8 +8,8 @@
 import {getAdapter} from "./adapters/index.mjs";
 import {MODULE_ID, gmIds, setting, t} from "./config.mjs";
 import {debugTrace} from "./debug.mjs";
-import {pickMarker, rollId, rollOf, rollVisibility, takeReplaced} from "./request-model.mjs";
-import {canRoll, entryActor, entryToken, recordSilent, requestOf} from "./requests.mjs";
+import {allowedChoices, isRefused, pickMarker, rollId, rollOf, rollVisibility, takeReplaced} from "./request-model.mjs";
+import {canRoll, describeRoll, entryActor, entryToken, recordSilent, refusal, requestOf} from "./requests.mjs";
 import {countFeature} from "./usage.mjs";
 
 /** Rolls this client is waiting for: {cardId, requestId, entryId, actorUuid, mode, until}. */
@@ -46,7 +46,16 @@ export async function rollEntry(card, entry, {event=null, fastForward=false, cho
     return false;
   }
   if ( !canRoll(entry) || ((request.mode === "silent") && !game.user.isGM) ) return false;
-  const roll = rollOf(request, entry, choice);
+  // Without a pick the first roll this character may make
+  const first = allowedChoices(request, entry)[0];
+  const roll = rollOf(request, entry, choice ?? (first ? rollId(first.type, first.key) : null));
+  const reason = refusal(request.system, entry, roll);
+  if ( reason ) {
+    const {title} = request.choices?.find(c => (c.type === roll.type) && (c.key === roll.key))
+      ?? ((entry.side === "b") ? request.contest : request);
+    ui.notifications.warn(t(reason, {name: entry.name, roll: describeRoll({...roll, title})}));
+    return false;
+  }
   const marker = {cardId: card.id, requestId: request.id, entryId: entry.id, actorUuid: actor.uuid, mode: request.mode,
     system: request.system, type: roll.type, key: roll.key, until: Date.now() + WAIT_MS,
     choice: request.choices?.length ? rollId(roll.type, roll.key) : null};
@@ -82,6 +91,11 @@ export async function rollEntry(card, entry, {event=null, fastForward=false, cho
  * @returns {Promise<boolean>}
  */
 export async function rollOwn(actor, request, {event=null, token=null}={}) {
+  const reason = refusal(game.system.id, {actorUuid: actor.uuid}, request);
+  if ( reason ) {
+    ui.notifications.warn(t(reason, {name: actor.name, roll: describeRoll(request)}));
+    return false;
+  }
   const marker = {noCard: true, actorUuid: actor.uuid, mode: request.mode ?? "public", system: game.system.id, type: request.type,
     key: request.key, until: Date.now() + WAIT_MS};
   pending.push(marker);
@@ -121,7 +135,7 @@ export async function rollRemaining(card, {npcsOnly=false}={}) {
   if ( !request || !game.user.isGM ) return 0;
   let count = 0;
   for ( const entry of request.entries ) {
-    if ( request.results?.[entry.id] || (npcsOnly && !entry.npc) ) continue;
+    if ( request.results?.[entry.id] || isRefused(request, entry) || (npcsOnly && !entry.npc) ) continue;
     if ( await rollEntry(card, entry, {fastForward: true}) ) count++;
   }
   return count;

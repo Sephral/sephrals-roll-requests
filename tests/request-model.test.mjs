@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {buildRequest, cardRecipients, groupSucceeds, judge, normalizeChoices, normalizeOptions, parseDc, parseRollId, pendingFor,
+import {allowedChoices, buildRequest, cardRecipients, contestOutcome, groupSucceeds, isRefused, judge, markRefused, normalizeChoices, normalizeOptions, parseDc, parseRollId, pendingFor,
   pickChoice, publicResult, rollId, rollVisibility, summarize, viewFor, takeReplaced, pickMarker, pushRecentRequest, recentRecord, requestFromRecent,
   sameRecentRequest, RECENT_REQUEST_LIMIT} from "../scripts/request-model.mjs";
 
@@ -12,7 +12,7 @@ const entries = [
 ];
 
 const request = (overrides={}) => ({...buildRequest(normalizeOptions({type: "save", key: "dex", dc: 13, ...overrides}),
-  entries, {id: "r1", system: "dnd5e"}), ...(overrides.results ? {results: overrides.results} : {})});
+  entries.map(entry => ({...entry})), {id: "r1", system: "dnd5e"}), ...(overrides.results ? {results: overrides.results} : {})});
 
 test("a DC is a whole number from 0 to 999 or none", () => {
   assert.equal(parseDc(""), null);
@@ -298,4 +298,38 @@ test("a recent request becomes the input of a request again", () => {
 
 test("a secret request reaches the game masters alone", () => {
   assert.deepEqual(cardRecipients("silent", ["g1", "g2"], ["p1"]), ["g1", "g2"]);
+});
+
+test("a character the rules leave no roll neither waits nor counts", () => {
+  const open = request({type: "skill", key: "alchemy", group: "all"});
+  markRefused(open, (entry, roll) => (entry.id !== "a") && (roll.key === "alchemy"));
+  assert.equal(isRefused(open, open.entries[0]), false);
+  assert.equal(isRefused(open, open.entries[1]), true);
+  assert.deepEqual(pendingFor(open, () => true).map(e => e.id), ["a"]);
+  assert.deepEqual([summarize(open).count, summarize(open).complete], [1, false]);
+  open.results = {a: {total: 15, success: true}};
+  assert.deepEqual([summarize(open).complete, summarize(open).group], [true, "success"]);
+  assert.deepEqual(publicResult(open, "m").entries.map(e => e.refused), [false, true, true, true]);
+  // Nobody may roll: the card is done and the group has no result
+  const none = request({type: "skill", key: "alchemy", group: "half"});
+  markRefused(none, () => true);
+  assert.deepEqual([summarize(none).count, summarize(none).complete, summarize(none).group], [0, true, null]);
+});
+
+test("with a choice a character keeps the rolls it may make", () => {
+  const pick = request({choices: [{type: "skill", key: "alchemy"}, {type: "skill", key: "climb"}]});
+  markRefused(pick, (entry, roll) => (entry.id === "b") ? true : (entry.id === "a") && (roll.key === "alchemy"));
+  assert.deepEqual(allowedChoices(pick, pick.entries[0]).map(c => c.key), ["climb"]);
+  assert.equal(isRefused(pick, pick.entries[0]), false);
+  assert.equal(isRefused(pick, pick.entries[1]), true);
+  assert.equal(allowedChoices(pick, pick.entries[2]).length, 2);
+});
+
+test("a contest with a side that may not roll ends without a winner", () => {
+  const versus = request({type: "skill", key: "climb", dc: null, contest: {type: "skill", key: "alchemy"}});
+  versus.entries = versus.entries.map(entry => ({...entry, side: entry.id === "d" ? "b" : "a"}));
+  markRefused(versus, (entry, roll) => (entry.id === "d") && (roll.key === "alchemy"));
+  assert.equal(isRefused(versus, versus.entries[3]), true);
+  const outcome = contestOutcome(versus);
+  assert.deepEqual([outcome.complete, outcome.a, outcome.b, outcome.tie], [true, 0, 0, 0]);
 });

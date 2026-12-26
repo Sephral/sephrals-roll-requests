@@ -323,7 +323,18 @@
       "contestStays": "Bei Gleichstand bleibt alles, wie es war.",
       "contestTieStays": "Gleichstand: Es bleibt alles, wie es war.",
       "mod": "Erschwernis {dc}",
-      "modHidden": "Geheime Erschwernis"
+      "modHidden": "Geheime Erschwernis",
+      "noRoll": "Kein Wurf",
+      "noneRoll": "Niemand kann würfeln",
+      "contestNone": "Kein Vergleich möglich"
+    },
+    "Refused": {
+      "dsa": {
+        "short": "Beherrscht das Talent nicht",
+        "prompt": "Beherrscht das Talent nicht, keine Probe möglich",
+        "hint": "Eine Probe braucht ein aktiviertes Talent (WdS 13). Die SL kann stattdessen eine verwandte Fertigkeit zulassen: dann diese anfordern, um 5 bis 15 Punkte erschwert.",
+        "long": "{name} beherrscht {roll} nicht: Eine Probe ist nicht möglich."
+      }
     },
     "Outcome": {
       "success": "Erfolg",
